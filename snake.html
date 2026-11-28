@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>貪食蛇大冒險</title>
+    <style>
+        :root { --primary: #16a085; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; margin: 0; min-height: 100vh; padding: 20px; box-sizing: border-box; background: #eafaf1; display: flex; flex-direction: column; align-items: center; }
+
+        .back-link { width: 100%; max-width: 860px; text-align: left; margin: 0 0 8px; }
+        .back-link a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 14px; }
+
+        .container { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 860px; width: 100%; box-sizing: border-box; text-align: center; }
+
+        h1 { font-size: 22px; margin: 0 0 12px; }
+
+        .header-bar { background: #f7f9f8; padding: 10px; border-radius: 12px; margin-bottom: 12px; }
+        select { font-size: 17px; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--primary); background: white; }
+
+        #hud { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 18px; font-weight: bold; }
+        .btn-secondary { padding: 8px 14px; font-size: 14px; border-radius: 10px; border: 2px solid #95a5a6; background: white; color: #555; font-weight: bold; cursor: pointer; box-sizing: border-box; }
+
+        /* 棋盤和方向鍵並排在同一列，太窄的手機放不下時 flex-wrap 會自動把方向鍵換到下一行（退回原本上下排的樣子）。
+           side-panel 給固定寬度、board-wrap 用 flex:1 搶剩下的空間，這樣量 board-wrap 可用寬度時才不會跟棋盤自己的大小互相依賴。 */
+        #game-area { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+        #board-wrap { display: flex; justify-content: center; flex: 1 1 260px; min-width: 220px; }
+        #side-panel { flex: 0 0 190px; width: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #board { display: grid; gap: 2px; background: #2c3e50; padding: 6px; border-radius: 10px; box-sizing: content-box; }
+        .cell { background: #eafaf1; border-radius: 3px; display: flex; align-items: center; justify-content: center; line-height: 1; position: relative; }
+        .cell.snake-body { background: #27ae60; border-radius: 45%; }
+        .cell.snake-head { background: #145a32; border-radius: 45%; box-shadow: inset 0 0 0 2px #0b3d20; }
+
+        /* 頭上加兩顆眼睛，並依前進方向調整眼睛位置，看起來比較像會盯著前方看的蛇頭 */
+        .cell.snake-head .eye { position: absolute; width: 24%; height: 24%; background: #fff; border-radius: 50%; }
+        .cell.snake-head .eye::after { content: ''; position: absolute; width: 55%; height: 55%; background: #111; border-radius: 50%; top: 22%; left: 22%; }
+        .head-right .eye-l { top: 14%; left: 58%; }
+        .head-right .eye-r { top: 62%; left: 58%; }
+        .head-left .eye-l { top: 14%; left: 18%; }
+        .head-left .eye-r { top: 62%; left: 18%; }
+        .head-up .eye-l { top: 14%; left: 14%; }
+        .head-up .eye-r { top: 14%; left: 62%; }
+        .head-down .eye-l { top: 62%; left: 14%; }
+        .head-down .eye-r { top: 62%; left: 62%; }
+
+        #start-panel { width: 100%; }
+        #start-panel .btn-main { font-size: 20px; padding: 16px; }
+
+        #dpad { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .dpad-mid { display: flex; gap: 8px; align-items: center; }
+        .dpad-btn { width: 56px; height: 56px; border-radius: 14px; border: none; background: #3498db; color: white; font-size: 22px; cursor: pointer; box-sizing: border-box; touch-action: manipulation; }
+        .dpad-btn:active { transform: scale(0.92); }
+        .dpad-pause { background: #95a5a6; font-size: 20px; }
+
+        #game-over-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; box-sizing: border-box; }
+        .over-box { background: white; padding: 26px; border-radius: 16px; text-align: center; max-width: 300px; width: 100%; box-sizing: border-box; }
+        .btn-main { display: block; width: 100%; padding: 14px; font-size: 18px; border-radius: 12px; border: none; background: var(--primary); color: white; font-weight: bold; cursor: pointer; margin-top: 14px; box-sizing: border-box; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+    <div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+    <div class="container">
+        <h1>🐍 貪食蛇大冒險</h1>
+
+        <div class="header-bar">
+            <b>棋盤大小：</b>
+            <select id="gridSize" onchange="initGame()">
+                <option value="15">15 x 15</option>
+                <option value="16" selected>16 x 16</option>
+                <option value="17">17 x 17</option>
+                <option value="18">18 x 18</option>
+            </select>
+        </div>
+
+        <div id="hud">
+            <div id="score">分數：0</div>
+            <button class="btn-secondary" onclick="initGame()">🔄 重新開始</button>
+        </div>
+
+        <div id="game-area">
+            <div id="board-wrap"><div id="board"></div></div>
+
+            <div id="side-panel">
+                <div id="start-panel">
+                    <button class="btn-main" onclick="startGame()">▶ 開始遊戲！</button>
+                </div>
+
+                <div id="dpad" style="display:none;">
+                    <button class="dpad-btn" onclick="setDir(0,-1)">⬆</button>
+                    <div class="dpad-mid">
+                        <button class="dpad-btn" onclick="setDir(-1,0)">⬅</button>
+                        <button class="dpad-btn dpad-pause" id="pause-btn" onclick="togglePause()">⏸</button>
+                        <button class="dpad-btn" onclick="setDir(1,0)">➡</button>
+                    </div>
+                    <button class="dpad-btn" onclick="setDir(0,1)">⬇</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-over-overlay">
+        <div class="over-box">
+            <h2 style="margin:0;">💥 遊戲結束</h2>
+            <p id="over-score" style="font-size:18px;font-weight:bold;color:#e67e22;"></p>
+            <button class="btn-main" onclick="initGame()">🔄 再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        let gridSize = 8;
+        let cellPx = 30;
+        let cellEls = []; // cellEls[y][x] = 對應格子的 DOM 元素，整局遊戲只建立一次，靠改 className/內容更新畫面
+        let snake = [];
+        let direction = { x: 1, y: 0 };
+        let nextDirection = { x: 1, y: 0 };
+        let food = { x: 0, y: 0 };
+        let score = 0;
+        let gameRunning = false;
+        let started = false;
+        let paused = false;
+        let tickInterval = null;
+
+        function baseTickMs() { return 260; }
+        // 每吃 5 顆蘋果加速一次，設下限避免對小孩來說變成不可能操作
+        function currentTickMs() {
+            const level = Math.floor(score / 5);
+            return Math.max(baseTickMs() - level * 15, 120);
+        }
+
+        function computeCellPx() {
+            const wrap = document.getElementById('board-wrap');
+            const available = wrap.clientWidth - 12; // 扣掉 board 自己上下左右 padding 6px*2
+            const px = Math.floor((available - (gridSize - 1) * 2) / gridSize); // 扣掉格子間的 gap
+            // 下限故意壓低到 10：15~18 這種大棋盤在窄手機上，如果下限設太高，格子總寬度會超過螢幕可用空間，
+            // 造成整個棋盤橫向溢出卡片（比格子小一點更重要的是不能讓畫面裂開）。
+            return Math.max(Math.min(px, 44), 10);
+        }
+
+        // 只調整格子尺寸/字體大小，不重建格子、不影響蛇的位置/分數/方向。
+        function applyLayout() {
+            if (!gameRunning && snake.length === 0) return;
+            cellPx = computeCellPx();
+            const board = document.getElementById('board');
+            board.style.gridTemplateColumns = `repeat(${gridSize}, ${cellPx}px)`;
+            board.style.gridTemplateRows = `repeat(${gridSize}, ${cellPx}px)`;
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    cellEls[y][x].style.width = cellEls[y][x].style.height = cellPx + 'px';
+                }
+            }
+            if (food) setCellFood(food.x, food.y); // 蘋果的 emoji 字級是用 px 算的，格子變大小要跟著重算
+        }
+
+        // 建立棋盤格子 DOM（整局遊戲只做一次），之後每個 tick 只改個別格子的 class/內容，不整個重建。
+        function buildBoardGrid() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${gridSize}, ${cellPx}px)`;
+            board.style.gridTemplateRows = `repeat(${gridSize}, ${cellPx}px)`;
+            cellEls = [];
+            for (let y = 0; y < gridSize; y++) {
+                const row = [];
+                for (let x = 0; x < gridSize; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.style.width = cell.style.height = cellPx + 'px';
+                    board.appendChild(cell);
+                    row.push(cell);
+                }
+                cellEls.push(row);
+            }
+        }
+
+        function directionClass() {
+            if (direction.x === 1) return 'head-right';
+            if (direction.x === -1) return 'head-left';
+            if (direction.y === 1) return 'head-down';
+            return 'head-up';
+        }
+
+        function setCellEmpty(x, y) {
+            const c = cellEls[y][x];
+            c.className = 'cell';
+            c.innerHTML = '';
+        }
+        function setCellSnakeBody(x, y) {
+            const c = cellEls[y][x];
+            c.className = 'cell snake-body';
+            c.innerHTML = '';
+        }
+        function setCellSnakeHead(x, y) {
+            const c = cellEls[y][x];
+            c.className = 'cell snake-head ' + directionClass();
+            c.innerHTML = '<span class="eye eye-l"></span><span class="eye eye-r"></span>';
+        }
+        function setCellFood(x, y) {
+            const c = cellEls[y][x];
+            c.className = 'cell food';
+            c.textContent = '🍎';
+            c.style.fontSize = Math.floor(cellPx * 0.85) + 'px';
+        }
+
+        function initGame() {
+            gridSize = parseInt(document.getElementById('gridSize').value);
+            direction = { x: 1, y: 0 };
+            nextDirection = { x: 1, y: 0 };
+            score = 0;
+            paused = false;
+            gameRunning = true;
+            started = false;
+            document.getElementById('pause-btn').innerText = '⏸';
+            document.getElementById('game-over-overlay').style.display = 'none';
+            updateScore();
+
+            const mid = Math.floor(gridSize / 2);
+            snake = [{ x: mid - 1, y: mid }, { x: mid - 2, y: mid }, { x: mid - 3, y: mid }];
+
+            cellPx = computeCellPx();
+            buildBoardGrid();
+            snake.forEach((s, i) => {
+                if (i === 0) setCellSnakeHead(s.x, s.y);
+                else setCellSnakeBody(s.x, s.y);
+            });
+            placeFood();
+
+            clearInterval(tickInterval);
+            // 進來先讓小孩看清楚棋盤，不會一進來蛇就開始動——按「開始遊戲」才真的動起來。
+            document.getElementById('start-panel').style.display = 'block';
+            document.getElementById('dpad').style.display = 'none';
+        }
+
+        function startGame() {
+            if (started || !gameRunning) return;
+            started = true;
+            document.getElementById('start-panel').style.display = 'none';
+            document.getElementById('dpad').style.display = 'flex';
+            clearInterval(tickInterval);
+            tickInterval = setInterval(tick, currentTickMs());
+        }
+
+        function placeFood() {
+            const empty = [];
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    if (!snake.some(s => s.x === x && s.y === y)) empty.push({ x, y });
+                }
+            }
+            food = empty[Math.floor(Math.random() * empty.length)];
+            setCellFood(food.x, food.y);
+        }
+
+        function setDir(dx, dy) {
+            if (!gameRunning || !started || paused) return;
+            if (dx === -direction.x && dy === -direction.y) return; // 不能直接反向掉頭
+            nextDirection = { x: dx, y: dy };
+        }
+
+        function togglePause() {
+            if (!gameRunning || !started) return;
+            paused = !paused;
+            document.getElementById('pause-btn').innerText = paused ? '▶' : '⏸';
+        }
+
+        // 每個 tick 只改動有變化的幾個格子（舊頭變身體、新頭、可能被清空的尾巴），
+        // 不整個重建棋盤 DOM——舊版每次都 innerHTML='' 再重新生成上百個格子，
+        // 在 iPad 這類裝置上會造成明顯的操作延遲，方向鍵按下去要頓一下才有反應。
+        function tick() {
+            if (!gameRunning || paused) return;
+            direction = nextDirection;
+            const oldHead = snake[0];
+            const newHead = { x: oldHead.x + direction.x, y: oldHead.y + direction.y };
+
+            if (newHead.x < 0 || newHead.x >= gridSize || newHead.y < 0 || newHead.y >= gridSize) {
+                return endGame();
+            }
+
+            const willEat = (newHead.x === food.x && newHead.y === food.y);
+            // 沒吃到食物時尾巴這格會空出來，撞到「目前的尾巴格」其實是安全的，所以檢查時要排除最後一節。
+            const bodyToCheck = willEat ? snake : snake.slice(0, snake.length - 1);
+            if (bodyToCheck.some(s => s.x === newHead.x && s.y === newHead.y)) {
+                return endGame();
+            }
+
+            let tailRemoved = null;
+            if (!willEat) {
+                tailRemoved = snake[snake.length - 1];
+                snake.pop();
+            }
+            snake.unshift(newHead);
+
+            setCellSnakeBody(oldHead.x, oldHead.y);
+            setCellSnakeHead(newHead.x, newHead.y);
+            if (tailRemoved) setCellEmpty(tailRemoved.x, tailRemoved.y);
+
+            if (willEat) {
+                score++;
+                updateScore();
+                placeFood();
+                if (score % 5 === 0) {
+                    clearInterval(tickInterval);
+                    tickInterval = setInterval(tick, currentTickMs());
+                }
+            }
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerText = '分數：' + score;
+        }
+
+        function endGame() {
+            gameRunning = false;
+            clearInterval(tickInterval);
+            document.getElementById('over-score').innerText = `分數：${score} 分`;
+            document.getElementById('game-over-overlay').style.display = 'flex';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const map = { ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0] };
+            if (map[e.key]) {
+                e.preventDefault();
+                setDir(map[e.key][0], map[e.key][1]);
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                togglePause();
+            }
+        });
+
+        window.onresize = applyLayout;
+        initGame();
+    </script>
+</body>
+</html>

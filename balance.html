@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>⚖️ 天平推理</title>
+<style>
+  *{-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#dcfce7,#fef9c3);min-height:100vh;color:#334155;}
+  .container{max-width:560px;margin:0 auto;padding:12px;box-sizing:border-box;}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .back{color:#0369a1;text-decoration:none;font-weight:bold;}
+  h1{font-size:22px;margin:4px 0 6px;text-align:center;}
+  select{font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid #86efac;background:#fff;}
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);box-sizing:border-box;}
+  .progress{text-align:center;color:#64748b;font-size:15px;margin-bottom:6px;}
+  .section-title{font-size:14px;color:#64748b;margin:6px 0 2px;}
+  .scale{display:flex;align-items:flex-end;justify-content:center;gap:6px;margin:6px 0 10px;}
+  .pan{flex:1;max-width:220px;min-height:54px;background:#fef3c7;border:3px solid #d97706;border-top:none;border-radius:0 0 60px 60px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;padding:4px 8px 8px;box-sizing:border-box;font-size:28px;line-height:1.15;}
+  .pivot{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#92400e;}
+  .pivot .tri{width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:24px solid #92400e;}
+  .beam{height:6px;background:#92400e;border-radius:3px;margin:0 auto;max-width:470px;}
+  .q-scale .pan{background:#e0f2fe;border-color:#0284c7;}
+  .qmark{font-size:30px;font-weight:bold;color:#0284c7;}
+  .ask{text-align:center;font-size:20px;font-weight:bold;margin:8px 0;}
+  #nums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px;}
+  .num{font-size:24px;border:none;border-radius:12px;padding:12px 0;background:#e0f2fe;cursor:pointer;touch-action:manipulation;font-family:inherit;}
+  .num:disabled{opacity:.5;}
+  .num.right{background:#22c55e;color:#fff;} .num.wrong{background:#ef4444;color:#fff;}
+  #msg{min-height:30px;text-align:center;font-size:18px;font-weight:bold;margin:10px 0 4px;}
+  #explain{text-align:center;font-size:22px;min-height:28px;}
+  .act{border:none;border-radius:12px;font-size:18px;padding:12px;width:100%;cursor:pointer;color:#fff;font-weight:bold;background:#8b5cf6;margin-top:10px;touch-action:manipulation;font-family:inherit;display:none;}
+  #result{text-align:center;display:none;}
+  #result .score{font-size:56px;font-weight:bold;color:#16a34a;}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <a class="back" href="index.html">← 回首頁</a>
+    <div>難度：
+      <select id="level-sel" onchange="newRound()">
+        <option value="1">⭐ 入門（一個天平）</option>
+        <option value="2">⭐⭐ 連連換（兩個天平）</option>
+        <option value="3">🏆 挑戰（要動動腦）</option>
+      </select>
+    </div>
+  </div>
+  <h1>⚖️ 天平推理</h1>
+  <div class="card">
+    <div id="quiz">
+      <div class="progress">第 <span id="qno">1</span> / <span id="qtotal">10</span> 題</div>
+      <div class="section-title">天平都是平的，代表兩邊一樣重：</div>
+      <div id="givens"></div>
+      <div class="section-title">那這個天平要放幾個才會平？</div>
+      <div id="question"></div>
+      <div id="nums"></div>
+      <div id="msg"></div>
+      <div id="explain"></div>
+      <button class="act" id="next-btn" onclick="nextQ()">下一題 ➜</button>
+    </div>
+    <div id="result">
+      <div style="font-size:20px">你的分數</div>
+      <div class="score" id="score"></div>
+      <div id="result-msg" style="font-size:18px;margin:6px 0"></div>
+      <button class="act" style="display:block" onclick="newRound()">🔄 再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var POOL=['🍎','🍌','🍇','🍓','🍉','🍊','🍑','🥕'];
+var TOTAL=10, qs=[], cur=0, correct=0, answered=false;
+
+function r(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+function rep(s,n){ var o=[]; for(var i=0;i<n;i++) o.push(s); return o; }
+
+// 每一題：givens = 幾個平衡的天平（左邊物品陣列, 右邊物品陣列）
+// question = 左邊物品陣列 + 右邊要放的物品，答案是右邊的數量
+function genQ(level){
+  var f=shuffle(POOL.slice()), A=f[0], B=f[1], C=f[2];
+  if(level==1){
+    var a=r(2,4), k=(a<=4 && Math.random()<0.5)?2:1;
+    return { givens:[[[A],rep(B,a)]], qLeft:rep(A,k), qItem:B, ans:a*k,
+             explain: k===1 ? A+' ＝ '+rep(B,a).join('') : A+A+' ＝ '+rep(B,a).join('')+' + '+rep(B,a).join('') };
+  }
+  if(level==2){
+    var a2=r(2,3), b2=r(2,3);
+    return { givens:[[[A],rep(B,a2)],[[B],rep(C,b2)]], qLeft:[A], qItem:C, ans:a2*b2,
+             explain: A+' ＝ '+a2+'個'+B+'，每個'+B+'換'+b2+'個'+C+' → '+a2+'×'+b2+'＝'+(a2*b2) };
+  }
+  // level 3：兩種題型各半
+  if(Math.random()<0.5){
+    var k3=r(2,3), a3=r(2,3);
+    return { givens:[[rep(A,k3),rep(B,k3*a3)]], qLeft:[A], qItem:B, ans:a3,
+             explain: k3+'個'+A+' ＝ '+(k3*a3)+'個'+B+'，分成'+k3+'份 → 1個'+A+' ＝ '+a3+'個'+B };
+  } else {
+    var b4=r(1,4), c4=r(1,5);
+    return { givens:[[[A,B],rep(C,b4+c4)],[[B],rep(C,b4)]], qLeft:[A], qItem:C, ans:c4,
+             explain: A+B+' ＝ '+(b4+c4)+'個'+C+'，拿掉'+B+'（＝'+b4+'個'+C+'）→ '+(b4+c4)+'－'+b4+'＝'+c4 };
+  }
+}
+function scaleHTML(left,right,isQ){
+  return '<div class="scale'+(isQ?' q-scale':'')+'">'+
+    '<div class="pan">'+left.join('')+'</div>'+
+    '<div class="pivot"><div class="tri"></div></div>'+
+    '<div class="pan">'+right+'</div></div>'+
+    '<div class="beam"></div>';
+}
+function newRound(){
+  var lv=+document.getElementById('level-sel').value;
+  qs=[]; for(var i=0;i<TOTAL;i++) qs.push(genQ(lv));
+  cur=0; correct=0;
+  document.getElementById('quiz').style.display='block';
+  document.getElementById('result').style.display='none';
+  document.getElementById('qtotal').textContent=TOTAL;
+  showQ();
+}
+function showQ(){
+  var q=qs[cur]; answered=false;
+  document.getElementById('qno').textContent=cur+1;
+  document.getElementById('givens').innerHTML=q.givens.map(function(g){ return scaleHTML(g[0], g[1].join(''), false); }).join('<div style="height:8px"></div>');
+  document.getElementById('question').innerHTML=scaleHTML(q.qLeft, '<span class="qmark">？</span>個'+q.qItem, true);
+  var nb=document.getElementById('nums'); nb.innerHTML='';
+  for(var n=1;n<=10;n++){
+    var b=document.createElement('button'); b.className='num'; b.textContent=n;
+    b.onclick=(function(v,el){return function(){ answer(v,el); };})(n,b);
+    nb.appendChild(b);
+  }
+  document.getElementById('msg').textContent='';
+  document.getElementById('explain').textContent='';
+  document.getElementById('next-btn').style.display='none';
+}
+function answer(v,el){
+  if(answered) return; answered=true;
+  var q=qs[cur];
+  document.querySelectorAll('.num').forEach(function(b){ b.disabled=true; if(+b.textContent===q.ans) b.classList.add('right'); });
+  if(v===q.ans){ correct++; document.getElementById('msg').textContent='🎉 答對了！'; }
+  else { el.classList.add('wrong'); document.getElementById('msg').textContent='😅 答案是 '+q.ans+' 個'+q.qItem; document.getElementById('explain').textContent=q.explain; }
+  var nx=document.getElementById('next-btn');
+  nx.textContent = cur===TOTAL-1 ? '看分數 🏆' : '下一題 ➜';
+  nx.style.display='block';
+}
+function nextQ(){
+  cur++;
+  if(cur>=TOTAL){
+    var s=Math.round(correct/TOTAL*100);
+    document.getElementById('quiz').style.display='none';
+    document.getElementById('result').style.display='block';
+    document.getElementById('score').textContent=s;
+    document.getElementById('result-msg').textContent='答對 '+correct+' / '+TOTAL+' 題'+(s===100?' 🏆 滿分！':s>=80?' 👍 很棒！':' 💪 再接再厲！');
+  } else showQ();
+}
+newRound();
+</script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小朋友時鐘挑戰</title>
+    <style>
+        body { font-family: 'Microsoft JhengHei', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f0f7f4; padding: 20px; color: #333; }
+        .container { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; max-width: 700px; width: 100%; position: relative; box-sizing: border-box; }
+
+        .back-link { width: 100%; max-width: 700px; text-align: left; margin: 0 0 8px; }
+        .back-link a { color: #f39c12; font-weight: bold; text-decoration: none; font-size: 14px; }
+
+        .btn-back { position: absolute; top: 15px; left: 15px; background: #95a5a6; color: white; border: none; padding: 5px 12px; border-radius: 5px; cursor: pointer; }
+
+        /* width:100% + padding/border 若用預設 content-box 會撐出容器外，鎖 border-box 避免小螢幕手機橫向溢出 */
+        #menu-area button, .btn-main { box-sizing: border-box; }
+        #menu-area button { display: block; width: 100%; margin: 10px 0; font-size: 18px; padding: 15px; cursor: pointer; border-radius: 12px; border: 2px solid #3498db; background: white; color: #3498db; font-weight: bold; }
+        #menu-area button:hover { background: #3498db; color: white; }
+
+        #practice-area { display: none; }
+
+        /* 時鐘本體維持原本 320px 內部座標設計（刻度/數字/指針都是照這個尺寸算的），
+           小螢幕改用 #clock-scale-wrapper 整體等比縮小，避免動到內部刻度定位的數學 */
+        #clock-scale-wrapper { margin: 20px auto; }
+        #clock-container { position: relative; width: 320px; height: 320px; background: white; border: 10px solid #444; border-radius: 50%; transform-origin: top left; }
+
+        .tick { position: absolute; width: 2px; height: 10px; background: #ccc; left: 50%; transform-origin: 50% 160px; }
+        .tick.large { width: 4px; height: 20px; background: #333; }
+        .number { position: absolute; width: 30px; height: 30px; text-align: center; font-size: 24px; font-weight: bold; line-height: 30px; }
+
+        .hand-wrapper { position: absolute; bottom: 50%; left: 50%; transform-origin: bottom; transition: transform 0.5s; }
+        #min-hand { width: 6px; height: 115px; background: #e74c3c; border-radius: 10px; margin-left: -3px; }
+        #hour-wrapper { z-index: 3; }
+        #hour-hand-real { width: 10px; height: 75px; background: #333; border-radius: 10px; margin-left: -5px; position: relative; }
+        .hour-guide-line { position: absolute; bottom: 75px; left: 50%; width: 2px; height: 70px; border-left: 2px dashed rgba(0,0,0,0.3); margin-left: -1px; pointer-events: none; }
+        .center-dot { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; background: #000; border-radius: 50%; transform: translate(-50%, -50%); z-index: 10; }
+
+        select { font-size: 26px; padding: 10px; border: 2px solid #f39c12; border-radius: 10px; margin: 0 5px; background-color: #fffbe6; }
+        .btn-main { background: #27ae60; color: white; border: none; padding: 15px; font-size: 20px; border-radius: 10px; cursor: pointer; margin-top: 20px; font-weight: bold; width: 100%; }
+
+        #report-area { display: none; width: 100%; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .correct { color: #27ae60; font-weight: bold; }
+        .wrong { color: #e74c3c; font-weight: bold; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+    <div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+    <div class="container">
+        <div id="menu-area">
+            <h1>時鐘學習挑戰</h1>
+            <p>請選擇練習等級：</p>
+            <button onclick="startPractice('fixed')">🕘 整點練習 (0分)</button>
+            <button onclick="startPractice('15min')">🕒 15分制 (0, 15, 30, 45)</button>
+            <button onclick="startPractice('5min')">🕔 5分制 (0, 5, 10...55)</button>
+            <button onclick="startPractice('60min')">🎲 60分制 (全部挑戰)</button>
+        </div>
+
+        <div id="practice-area">
+            <button class="btn-back" onclick="goBackToMenu()">← 返回</button>
+            <h2 id="level-title" style="margin-top: 40px;">正在練習</h2>
+            <p>第 <span id="current-count">1</span> / 10 題</p>
+
+            <div id="clock-scale-wrapper">
+                <div id="clock-container">
+                    <div class="center-dot"></div>
+                    <div id="min-wrapper" class="hand-wrapper"><div id="min-hand"></div></div>
+                    <div id="hour-wrapper" class="hand-wrapper">
+                        <div class="hour-guide-line"></div>
+                        <div id="hour-hand-real"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="font-size: 24px;">
+                <select id="ans-hour"></select> 點
+                <select id="ans-min"></select> 分
+            </div>
+
+            <button id="action-btn" class="btn-main" onclick="handleAction()">送出答案</button>
+            <div id="feedback" style="margin-top: 15px; height: 30px; font-weight: bold; font-size: 22px;"></div>
+        </div>
+
+        <div id="report-area">
+            <h2 style="color: #2c3e50;">📝 家長檢查紀錄表</h2>
+            <p id="total-score" style="font-size: 22px; font-weight: bold; color: #e67e22;"></p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>題號</th>
+                        <th>正確時間</th>
+                        <th>孩子答案</th>
+                        <th>結果</th>
+                    </tr>
+                </thead>
+                <tbody id="report-body"></tbody>
+            </table>
+            <button class="btn-main" onclick="goBackToMenu()" style="background: #34495e;">重新開始</button>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = '', questionCount = 0, currentHour = 0, currentMin = 0;
+        let results = [], isAnswered = false;
+
+        function initApp() {
+            const container = document.getElementById('clock-container');
+            for (let i = 0; i < 60; i++) {
+                const tick = document.createElement('div');
+                tick.className = 'tick';
+                if (i % 5 === 0) tick.classList.add('large');
+                tick.style.transform = `rotate(${i * 6}deg)`;
+                container.appendChild(tick);
+            }
+            const radius = 125;
+            for (let i = 1; i <= 12; i++) {
+                const num = document.createElement('div');
+                num.className = 'number';
+                num.innerText = i;
+                const angle = (i * 30 - 90) * (Math.PI / 180);
+                const x = 160 + radius * Math.cos(angle) - 15;
+                const y = 160 + radius * Math.sin(angle) - 15;
+                num.style.left = `${x}px`; num.style.top = `${y}px`;
+                container.appendChild(num);
+            }
+            // 固定生成小時下拉選單 (1-12)
+            const hSel = document.getElementById('ans-hour');
+            hSel.innerHTML = '<option value="">?</option>';
+            for(let i=1; i<=12; i++) hSel.innerHTML += `<option value="${i}">${i}</option>`;
+
+            fitClock();
+        }
+
+        // 時鐘本體是照 320px（含邊框共340px）內部座標寫死的，小螢幕手機放不下 340px 寬時，
+        // 用 CSS transform 整體等比縮小，外層 wrapper 尺寸跟著縮放結果調整，避免撐破卡片橫向溢出。
+        function fitClock() {
+            const outer = document.querySelector('.container');
+            const naturalSize = 340; // 320 內容 + 上下左右邊框各 10px
+            const available = outer.clientWidth - 60; // 扣掉 .container 左右 padding 各 30px
+            const scale = Math.max(Math.min(available / naturalSize, 1.8), 0.5);
+            document.getElementById('clock-container').style.transform = `scale(${scale})`;
+            const wrapper = document.getElementById('clock-scale-wrapper');
+            wrapper.style.width = wrapper.style.height = (naturalSize * scale) + 'px';
+        }
+
+        // 關鍵功能：根據模式更新分鐘選單
+        function updateMinOptions(mode) {
+            const mSel = document.getElementById('ans-min');
+            mSel.innerHTML = '<option value="">?</option>';
+
+            let options = [];
+            if (mode === 'fixed') {
+                options = [0];
+            } else if (mode === '15min') {
+                options = [0, 15, 30, 45];
+            } else if (mode === '5min') {
+                for (let i = 0; i < 60; i += 5) options.push(i);
+            } else {
+                for (let i = 0; i < 60; i++) options.push(i);
+            }
+
+            options.forEach(opt => {
+                mSel.innerHTML += `<option value="${opt}">${opt.toString().padStart(2, '0')}</option>`;
+            });
+        }
+
+        function goBackToMenu() {
+            questionCount = 0; results = [];
+            document.getElementById('menu-area').style.display = 'block';
+            document.getElementById('practice-area').style.display = 'none';
+            document.getElementById('report-area').style.display = 'none';
+        }
+
+        function startPractice(mode) {
+            currentMode = mode;
+            updateMinOptions(mode); // 更新分鐘選單
+            questionCount = 0; results = [];
+            document.getElementById('menu-area').style.display = 'none';
+            document.getElementById('practice-area').style.display = 'block';
+            document.getElementById('current-count').innerText = "1";
+            document.getElementById('level-title').innerText = {
+                'fixed':'整點練習', '15min':'15分制練習', '5min':'5分制練習', '60min':'60分制挑戰'
+            }[mode];
+            generateQuestion();
+        }
+
+        function generateQuestion() {
+            currentHour = Math.floor(Math.random() * 12) + 1;
+            // 題目邏輯與選單同步
+            if (currentMode === 'fixed') currentMin = 0;
+            else if (currentMode === '15min') currentMin = [0, 15, 30, 45][Math.floor(Math.random()*4)];
+            else if (currentMode === '5min') currentMin = Math.floor(Math.random()*12)*5;
+            else currentMin = Math.floor(Math.random()*60);
+
+            document.getElementById('min-wrapper').style.transform = `rotate(${currentMin*6}deg)`;
+            const hourDeg = (currentHour % 12) * 30 + (currentMin * 0.5);
+            document.getElementById('hour-wrapper').style.transform = `rotate(${hourDeg}deg)`;
+
+            document.getElementById('ans-hour').value = "";
+            document.getElementById('ans-min').value = "";
+            document.getElementById('feedback').innerText = "";
+            document.getElementById('action-btn').innerText = "送出答案";
+            isAnswered = false;
+        }
+
+        function handleAction() {
+            if (!isAnswered) {
+                const h = document.getElementById('ans-hour').value;
+                const m = document.getElementById('ans-min').value;
+                if (!h || m === "") { alert("請選好時間喔！"); return; }
+
+                const isCorrect = (parseInt(h) === currentHour && parseInt(m) === currentMin);
+                results.push({
+                    q: `${currentHour}:${currentMin.toString().padStart(2, '0')}`,
+                    a: `${h}:${m.padStart(2, '0')}`,
+                    status: isCorrect
+                });
+
+                const fb = document.getElementById('feedback');
+                fb.innerText = isCorrect ? "🌟 答對了！" : `❌ 答案是 ${currentHour}:${currentMin.toString().padStart(2, '0')}`;
+                fb.style.color = isCorrect ? "#27ae60" : "#e67e22";
+                document.getElementById('action-btn').innerText = (questionCount === 9) ? "看挑戰結果" : "下一題";
+                isAnswered = true;
+            } else {
+                questionCount++;
+                if (questionCount < 10) {
+                    document.getElementById('current-count').innerText = questionCount + 1;
+                    generateQuestion();
+                } else showReport();
+            }
+        }
+
+        function showReport() {
+            document.getElementById('practice-area').style.display = 'none';
+            document.getElementById('report-area').style.display = 'block';
+            const tbody = document.getElementById('report-body');
+            tbody.innerHTML = '';
+            let score = 0;
+            results.forEach((res, i) => {
+                if(res.status) score++;
+                tbody.innerHTML += `<tr><td>${i+1}</td><td>${res.q}</td><td>${res.a}</td><td class="${res.status?'correct':'wrong'}">${res.status?'✓':'✗'}</td></tr>`;
+            });
+            document.getElementById('total-score').innerText = `最終得分：${score*10} 分`;
+        }
+
+        window.onresize = fitClock;
+        initApp();
+    </script>
+</body>
+</html>

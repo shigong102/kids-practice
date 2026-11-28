@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>馬利歐賽道大冒險</title>
+    <style>
+        :root { --mario: #e74c3c; --luigi: #27ae60; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; margin: 0; min-height: 100vh; padding: 20px; box-sizing: border-box; background: linear-gradient(#5c94fc, #a0d8ff); display: flex; flex-direction: column; align-items: center; }
+
+        .back-link { width: 100%; max-width: 760px; text-align: left; margin: 0 0 8px; }
+        .back-link a { color: #fff; font-weight: bold; text-decoration: none; font-size: 14px; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+
+        .container { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-width: 760px; width: 100%; box-sizing: border-box; text-align: center; }
+
+        h1 { font-size: 22px; margin: 0 0 6px; }
+        #select-screen p { color: #666; font-size: 14px; margin-top: 0; }
+
+        .char-select { display: flex; gap: 16px; justify-content: center; margin-top: 20px; }
+        .char-btn { flex: 1; max-width: 150px; padding: 16px 8px; border-radius: 16px; border: 3px solid #ddd; background: #fff; cursor: pointer; font-weight: bold; font-size: 15px; box-sizing: border-box; }
+        .char-btn:active { transform: scale(0.96); }
+        .char-btn .sprite { display: block; width: 56px; height: 67px; margin: 0 auto 8px; }
+        .char-btn.mario { border-color: var(--mario); }
+        .char-btn.luigi { border-color: var(--luigi); }
+
+        /* 原創的 CSS/SVG 小人偶（帽子＋鬍子＋吊帶褲），不是任天堂官方美術，純粹用顏色區分馬利歐(紅)／路易吉(綠) */
+        .sprite .cap, .sprite .cap-brim, .sprite .sleeve { fill: var(--mario); }
+        .sprite .badge-letter { fill: var(--mario); }
+        .sprite.luigi .cap, .sprite.luigi .cap-brim, .sprite.luigi .sleeve { fill: var(--luigi); }
+        .sprite.luigi .badge-letter { fill: var(--luigi); }
+
+        .speed-select p { margin: 14px 0 6px; font-weight: bold; color: #555; font-size: 14px; }
+        .speed-btns { display: flex; gap: 8px; justify-content: center; }
+        .speed-btn { flex: 1; max-width: 100px; padding: 10px 4px; border-radius: 10px; border: 2px solid #ddd; background: #fff; font-weight: bold; font-size: 14px; cursor: pointer; box-sizing: border-box; }
+        .speed-btn.active { border-color: #3498db; background: #eaf4fc; color: #3498db; }
+
+        #hud { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 18px; font-weight: bold; }
+        #hearts { font-size: 22px; letter-spacing: 2px; }
+        #level-indicator { color: #8e44ad; }
+        #hit-feedback { min-height: 22px; font-weight: bold; font-size: 15px; margin-bottom: 6px; }
+
+        #track-area { border: 4px solid #444; border-radius: 12px; overflow: hidden; background: #eee; }
+        .lane { position: relative; height: 78px; overflow: hidden; border-bottom: 2px dashed #ccc; background-image: repeating-linear-gradient(90deg, #f7f7f7 0 20px, #ebebeb 20px 40px); cursor: pointer; }
+        .lane:last-child { border-bottom: none; }
+
+        .player-avatar { position: absolute; top: 50%; left: 30px; transform: translateY(-50%); width: 40px; height: 48px; z-index: 5; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
+        .player-avatar svg { width: 100%; height: 100%; display: block; }
+
+        .obstacle { position: absolute; top: 50%; transform: translateY(-50%); font-size: 32px; z-index: 4; user-select: none; pointer-events: none; }
+
+        #controls { display: flex; gap: 10px; margin-top: 14px; }
+        #controls button { flex: 1; padding: 14px; font-size: 17px; border-radius: 10px; border: none; background: #3498db; color: white; font-weight: bold; cursor: pointer; }
+        #controls button:active { transform: translateY(2px); }
+
+        .btn-main { display: block; width: 100%; padding: 15px; font-size: 19px; border-radius: 12px; border: none; background: #27ae60; color: white; font-weight: bold; cursor: pointer; margin-top: 14px; box-sizing: border-box; }
+        .btn-secondary { display: block; width: 100%; padding: 12px; font-size: 15px; border-radius: 12px; border: 2px solid #95a5a6; background: white; color: #555; font-weight: bold; cursor: pointer; margin-top: 10px; box-sizing: border-box; }
+
+        @keyframes hurtPulse { 0%,100% { transform: translateY(-50%) scale(1); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); } 30% { transform: translateY(-50%) scale(1.25); filter: drop-shadow(0 0 8px rgba(231,76,60,0.9)); } }
+        @keyframes healPulse { 0%,100% { transform: translateY(-50%) scale(1); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); } 30% { transform: translateY(-50%) scale(1.25); filter: drop-shadow(0 0 8px rgba(46,204,113,0.9)); } }
+        .player-avatar.flash-hurt { animation: hurtPulse 0.4s ease-out; }
+        .player-avatar.flash-heal { animation: healPulse 0.4s ease-out; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+    <div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+    <div class="container">
+        <div id="select-screen">
+            <h1>🏁 馬利歐賽道大冒險</h1>
+            <p>選一個角色，點賽道躲開怪物，吃到🍄可以加血！</p>
+            <div class="char-select">
+                <button class="char-btn mario" onclick="selectChar('mario')">
+                    <span class="sprite-slot"></span>馬利歐
+                </button>
+                <button class="char-btn luigi" onclick="selectChar('luigi')">
+                    <span class="sprite-slot"></span>路易吉
+                </button>
+            </div>
+            <div class="speed-select">
+                <p>遊戲速度：</p>
+                <div class="speed-btns">
+                    <button type="button" class="speed-btn" data-speed="3200" onclick="setSpeed(3200, this)">🐢 慢</button>
+                    <button type="button" class="speed-btn active" data-speed="2600" onclick="setSpeed(2600, this)">🚶 中</button>
+                    <button type="button" class="speed-btn" data-speed="2000" onclick="setSpeed(2000, this)">🐇 快</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="play-screen" style="display:none;">
+            <div id="hud">
+                <div id="hearts"></div>
+                <div id="level-indicator">Lv.1</div>
+                <div id="score">分數：0</div>
+            </div>
+            <div id="hit-feedback"></div>
+            <div id="track-area">
+                <div class="lane" data-lane="0" onclick="movePlayerTo(0)"></div>
+                <div class="lane" data-lane="1" onclick="movePlayerTo(1)"></div>
+                <div class="lane" data-lane="2" onclick="movePlayerTo(2)"></div>
+            </div>
+            <div id="controls">
+                <button onclick="movePlayer(-1)">⬆ 上移</button>
+                <button onclick="movePlayer(1)">⬇ 下移</button>
+            </div>
+            <button class="btn-secondary" onclick="backToSelect()">← 換角色</button>
+        </div>
+
+        <div id="over-screen" style="display:none;">
+            <h2>💥 遊戲結束</h2>
+            <p id="final-stats" style="font-size:20px;font-weight:bold;color:#e67e22;"></p>
+            <button class="btn-main" onclick="restartGame()">🔄 再玩一次</button>
+            <button class="btn-secondary" onclick="backToSelect()">← 換角色</button>
+        </div>
+    </div>
+
+    <script>
+        const MAX_HP = 5;
+        const TICK_MS = 30;
+        const PLAYER_X = 30;      // 跟 .player-avatar 的 left 對齊
+        const HIT_HALF_WIDTH = 26; // 命中判定的容許範圍
+        const SPEEDUP_EVERY = 20;  // 每通過幾隻怪物，速度級距 +1
+        const SPEEDUP_STEP_MS = 200; // 每級距縮短多少移動時間（數字越小跑越快）
+        const MIN_TRAVEL_MS = 1200;  // 最快不會快過這個下限，避免變成不可能閃過
+
+        let character = 'mario';
+        let playerEl = null;
+        let playerLane = 1;
+        let hp = 3;
+        let score = 0;
+        let obstacles = [];
+        let obId = 0;
+        let spawnTimeout = null;
+        let loopInterval = null;
+        let gameRunning = false;
+        let baseTravelMs = 2600;  // 玩家在選角畫面選的起始速度
+        let speedLevel = 0;       // 每 SPEEDUP_EVERY 隻怪物 +1
+        let monsterCount = 0;     // 已經處理過（撞到或閃過）的怪物數，不含蘑菇
+        let safeStreak = 0;         // 玩家目前的賽道連續幾波都沒被擋
+        let lastPlayerLaneAtWave = null;
+
+        // 原創的 CSS/SVG 小人偶（帽子＋鬍子＋吊帶褲），顏色決定馬利歐(紅)／路易吉(綠)，不是任天堂官方美術。
+        function spriteSVG(c) {
+            const cls = c === 'luigi' ? 'sprite luigi' : 'sprite mario';
+            const letter = c === 'mario' ? 'M' : 'L';
+            return `<svg class="${cls}" viewBox="0 0 100 120">
+                <path class="cap" d="M20 30 Q20 8 50 8 Q80 8 80 30 L80 34 L20 34 Z"/>
+                <rect class="cap-brim" x="14" y="30" width="72" height="10" rx="5"/>
+                <circle cx="50" cy="20" r="9" fill="#fff"/>
+                <text class="badge-letter" x="50" y="24.5" text-anchor="middle" font-size="12" font-weight="900">${letter}</text>
+                <ellipse cx="50" cy="52" rx="20" ry="18" fill="#ffcf9e"/>
+                <circle cx="42" cy="50" r="2.5" fill="#2b2b2b"/>
+                <circle cx="58" cy="50" r="2.5" fill="#2b2b2b"/>
+                <path d="M32 58 Q50 70 68 58 Q60 66 50 64 Q40 66 32 58 Z" fill="#3b2a1a"/>
+                <rect class="sleeve" x="14" y="72" width="16" height="16" rx="6"/>
+                <rect class="sleeve" x="70" y="72" width="16" height="16" rx="6"/>
+                <rect x="26" y="76" width="48" height="34" rx="8" fill="#2255aa"/>
+                <rect x="34" y="76" width="8" height="14" fill="#2255aa"/>
+                <rect x="58" y="76" width="8" height="14" fill="#2255aa"/>
+                <circle cx="38" cy="92" r="3" fill="#f5d76e"/>
+                <circle cx="62" cy="92" r="3" fill="#f5d76e"/>
+                <rect x="24" y="106" width="18" height="10" rx="4" fill="#5a3b1e"/>
+                <rect x="58" y="106" width="18" height="10" rx="4" fill="#5a3b1e"/>
+            </svg>`;
+        }
+
+        function initSelectSprites() {
+            const slots = document.querySelectorAll('.char-btn .sprite-slot');
+            slots[0].outerHTML = spriteSVG('mario');
+            slots[1].outerHTML = spriteSVG('luigi');
+        }
+
+        function setSpeed(ms, el) {
+            baseTravelMs = ms;
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function currentTravelMs() {
+            return Math.max(MIN_TRAVEL_MS, baseTravelMs - speedLevel * SPEEDUP_STEP_MS);
+        }
+
+        function registerMonsterPassed() {
+            monsterCount++;
+            if (monsterCount % SPEEDUP_EVERY === 0) {
+                speedLevel++;
+                updateLevel();
+                showFeedback(`🚀 速度提升到 Lv.${speedLevel + 1}！`, '#8e44ad');
+            }
+        }
+
+        function updateLevel() {
+            document.getElementById('level-indicator').innerText = 'Lv.' + (speedLevel + 1);
+        }
+
+        function selectChar(c) {
+            character = c;
+            if (!playerEl) {
+                playerEl = document.createElement('div');
+                playerEl.id = 'player-avatar';
+            }
+            playerEl.className = 'player-avatar';
+            playerEl.innerHTML = spriteSVG(character);
+
+            document.getElementById('select-screen').style.display = 'none';
+            document.getElementById('over-screen').style.display = 'none';
+            document.getElementById('play-screen').style.display = 'block';
+            startGame();
+        }
+
+        function startGame() {
+            hp = 3; score = 0; playerLane = 1;
+            speedLevel = 0; monsterCount = 0;
+            safeStreak = 0; lastPlayerLaneAtWave = null;
+            obstacles.forEach(ob => ob.el.remove());
+            obstacles = [];
+            gameRunning = true;
+            updateHearts();
+            updateScore();
+            updateLevel();
+            document.getElementById('hit-feedback').innerText = '';
+            positionPlayer();
+
+            clearInterval(loopInterval);
+            clearTimeout(spawnTimeout);
+            scheduleWave();
+            loopInterval = setInterval(tick, TICK_MS);
+        }
+
+        function restartGame() {
+            document.getElementById('over-screen').style.display = 'none';
+            document.getElementById('play-screen').style.display = 'block';
+            startGame();
+        }
+
+        function backToSelect() {
+            stopLoops();
+            document.getElementById('play-screen').style.display = 'none';
+            document.getElementById('over-screen').style.display = 'none';
+            document.getElementById('select-screen').style.display = 'block';
+        }
+
+        function stopLoops() {
+            gameRunning = false;
+            clearInterval(loopInterval);
+            clearTimeout(spawnTimeout);
+            obstacles.forEach(ob => ob.el.remove());
+            obstacles = [];
+        }
+
+        function positionPlayer() {
+            const lanes = document.querySelectorAll('.lane');
+            lanes[playerLane].appendChild(playerEl);
+        }
+
+        function movePlayerTo(lane) {
+            if (!gameRunning) return;
+            playerLane = lane;
+            positionPlayer();
+        }
+
+        function movePlayer(delta) {
+            if (!gameRunning) return;
+            playerLane = Math.max(0, Math.min(2, playerLane + delta));
+            positionPlayer();
+        }
+
+        function scheduleWave() {
+            if (!gameRunning) return;
+            const delay = 1500 + Math.random() * 500; // 1.5~2.0 秒一波
+            spawnTimeout = setTimeout(spawnWave, delay);
+        }
+
+        // 一次出一「波」，而不是每隻怪物各自獨立亂數：
+        // - 這波最多擋 1~2 條賽道，絕對不會 3 條全擋（一定留至少一條能躲）。
+        // - 難度隨速度級距提高「擋 2 條」的機率，但仍設上限，不會變成 3 條。
+        // - 如果玩家連續好幾波都待在同一條安全的賽道沒動，這波會強制擋掉他目前的賽道，逼他移動。
+        function spawnWave() {
+            if (!gameRunning) return;
+
+            if (lastPlayerLaneAtWave === playerLane) safeStreak++;
+            else safeStreak = 0;
+            const forceLane = safeStreak >= 2 ? playerLane : null;
+            lastPlayerLaneAtWave = playerLane;
+
+            const hardChance = Math.min(0.15 + speedLevel * 0.12, 0.7);
+            const blockedCount = Math.random() < hardChance ? 2 : 1;
+
+            const shuffledLanes = [0, 1, 2].sort(() => Math.random() - 0.5);
+            const blockedLanes = [];
+            if (forceLane !== null) blockedLanes.push(forceLane);
+            for (const l of shuffledLanes) {
+                if (blockedLanes.length >= blockedCount) break;
+                if (!blockedLanes.includes(l)) blockedLanes.push(l);
+            }
+
+            blockedLanes.forEach(lane => {
+                spawnObstacleInLane(lane, Math.random() < 0.22 ? 'bowser' : 'goomba');
+            });
+
+            const openLanes = [0, 1, 2].filter(l => !blockedLanes.includes(l));
+            if (openLanes.length > 0 && Math.random() < 0.3) {
+                const mLane = openLanes[Math.floor(Math.random() * openLanes.length)];
+                spawnObstacleInLane(mLane, 'mushroom');
+            }
+
+            scheduleWave();
+        }
+
+        function spawnObstacleInLane(lane, type) {
+            const trackWidth = document.getElementById('track-area').clientWidth;
+            const el = document.createElement('div');
+            el.className = 'obstacle';
+            el.textContent = type === 'mushroom' ? '🍄' : (type === 'bowser' ? '🐉' : (Math.random() < 0.5 ? '🐢' : '👻'));
+            el.style.left = trackWidth + 'px';
+
+            const laneEl = document.querySelectorAll('.lane')[lane];
+            laneEl.appendChild(el);
+
+            obstacles.push({ id: ++obId, lane, type, x: trackWidth, el, resolved: false });
+        }
+
+        // 遊戲主迴圈：每個 tick 把所有怪物往左移，並統一在這裡處理命中/離開賽道的移除，
+        // 避免在迴圈中途從別的函式改動 obstacles 陣列（反向 for + splice 才安全）。
+        function tick() {
+            if (!gameRunning) return;
+            const trackWidth = document.getElementById('track-area').clientWidth;
+            const speedPerTick = trackWidth / (currentTravelMs() / TICK_MS);
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const ob = obstacles[i];
+                ob.x -= speedPerTick;
+                ob.el.style.left = ob.x + 'px';
+
+                let remove = false;
+
+                if (!ob.resolved && ob.lane === playerLane && ob.x <= PLAYER_X + HIT_HALF_WIDTH && ob.x >= PLAYER_X - HIT_HALF_WIDTH) {
+                    ob.resolved = true;
+                    applyEffect(ob.type);
+                    if (ob.type !== 'mushroom') registerMonsterPassed();
+                    remove = true;
+                } else if (ob.x < -60) {
+                    if (!ob.resolved && ob.type !== 'mushroom') { score++; updateScore(); registerMonsterPassed(); }
+                    remove = true;
+                }
+
+                if (remove) {
+                    ob.el.remove();
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            if (hp <= 0) endGame();
+        }
+
+        function applyEffect(type) {
+            if (type === 'mushroom') {
+                hp = Math.min(MAX_HP, hp + 1);
+                score += 2;
+                showFeedback('🍄 吃到蘑菇，+1 HP！', '#27ae60');
+                flashPlayer('heal');
+            } else if (type === 'bowser') {
+                hp -= 2;
+                showFeedback('👹 撞到庫巴了！-2 HP', '#c0392b');
+                flashPlayer('hurt');
+            } else {
+                hp -= 1;
+                showFeedback('😵 被小怪物撞到了！-1 HP', '#e67e22');
+                flashPlayer('hurt');
+            }
+            updateHearts();
+            updateScore();
+        }
+
+        function flashPlayer(kind) {
+            if (!playerEl) return;
+            playerEl.classList.remove('flash-hurt', 'flash-heal');
+            void playerEl.offsetWidth; // 強制 reflow，讓同一個 class 可以重新觸發動畫
+            playerEl.classList.add(kind === 'heal' ? 'flash-heal' : 'flash-hurt');
+            setTimeout(() => playerEl && playerEl.classList.remove('flash-hurt', 'flash-heal'), 400);
+        }
+
+        function showFeedback(text, color) {
+            const el = document.getElementById('hit-feedback');
+            el.innerText = text;
+            el.style.color = color;
+            clearTimeout(el._t);
+            el._t = setTimeout(() => { el.innerText = ''; }, 900);
+        }
+
+        function updateHearts() {
+            let html = '';
+            for (let i = 0; i < MAX_HP; i++) html += i < hp ? '❤️' : '🤍';
+            document.getElementById('hearts').innerHTML = html;
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerText = '分數：' + score;
+        }
+
+        function endGame() {
+            stopLoops();
+            document.getElementById('play-screen').style.display = 'none';
+            document.getElementById('over-screen').style.display = 'block';
+            document.getElementById('final-stats').innerText = `存活分數：${score} 分（撐到 Lv.${speedLevel + 1}）`;
+        }
+
+        initSelectSprites();
+    </script>
+</body>
+</html>

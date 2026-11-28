@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小天才練習站</title>
+    <style>
+        :root { --primary: #4CAF50; --accent: #ff9f43; --bg: #f8f9fa; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background: var(--bg); margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+        h1 { font-size: 26px; margin: 0 0 4px; }
+        p.sub { color: #888; margin: 0 0 30px; }
+
+        .card-list { width: 94%; max-width: 1400px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+        .card { display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; background: #fff; border-radius: 20px; padding: 26px 18px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); border: 3px solid transparent; transition: 0.15s; box-sizing: border-box; }
+        .card:active { transform: scale(0.97); }
+        .card-math { border-color: var(--primary); }
+        .card-oddeven { border-color: var(--accent); }
+        .card-color { border-color: #3498db; }
+        .card-clock { border-color: #9b59b6; }
+        .card-race { border-color: #e74c3c; }
+        .card-snake { border-color: #16a085; }
+        .card-robot { border-color: #0ea5e9; }
+        .card-sudoku { border-color: #ec4899; }
+        .card-balance { border-color: #22c55e; }
+        .card-pattern { border-color: #8b5cf6; }
+        .card-icon { font-size: 46px; margin-bottom: 10px; }
+        .card-title { font-size: 19px; font-weight: bold; color: #333; margin: 0; }
+        .card-desc { font-size: 13px; color: #888; margin: 6px 0 0; line-height: 1.4; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+    <h1>🎓 小天才練習站</h1>
+    <p class="sub">選一個開始練習吧！</p>
+
+    <div class="card-list">
+        <a class="card card-math" href="math.html">
+            <div class="card-icon">📐</div>
+            <div>
+                <p class="card-title">數學練習</p>
+                <p class="card-desc">乘法、加減法、比大小、陷阱題、比一比、大會考</p>
+            </div>
+        </a>
+        <a class="card card-oddeven" href="oddeven.html">
+            <div class="card-icon">🔢</div>
+            <div>
+                <p class="card-title">奇偶數大挑戰</p>
+                <p class="card-desc">在數字表格裡快速找出奇數或偶數</p>
+            </div>
+        </a>
+        <a class="card card-color" href="color.html">
+            <div class="card-icon">🎨</div>
+            <div>
+                <p class="card-title">顏色對照大挑戰</p>
+                <p class="card-desc">照著數字對照表，把顏色填進正確的格子</p>
+            </div>
+        </a>
+        <a class="card card-clock" href="clock.html">
+            <div class="card-icon">🕐</div>
+            <div>
+                <p class="card-title">時鐘學習挑戰</p>
+                <p class="card-desc">整點、15分、5分、60分制，看時鐘選出正確時間</p>
+            </div>
+        </a>
+        <a class="card card-race" href="race.html">
+            <div class="card-icon">🏁</div>
+            <div>
+                <p class="card-title">賽道躲避怪物</p>
+                <p class="card-desc">選馬利歐或路易吉，切換賽道閃怪物，吃🍄補血</p>
+            </div>
+        </a>
+        <a class="card card-snake" href="snake.html">
+            <div class="card-icon">🐍</div>
+            <div>
+                <p class="card-title">貪食蛇大冒險</p>
+                <p class="card-desc">6x6~12x12棋盤可調，吃蘋果變長不要撞牆撞自己</p>
+            </div>
+        </a>
+        <a class="card card-robot" href="robot.html">
+            <div class="card-icon">🤖</div>
+            <div>
+                <p class="card-title">機器人走迷宮</p>
+                <p class="card-desc">先排好方向和步數指令，按執行讓機器人走到終點</p>
+            </div>
+        </a>
+        <a class="card card-sudoku" href="sudoku.html">
+            <div class="card-icon">🧩</div>
+            <div>
+                <p class="card-title">水果數獨</p>
+                <p class="card-desc">每排、每列、每個粗框🍎🍌🍇🍓都只能出現一次</p>
+            </div>
+        </a>
+        <a class="card card-balance" href="balance.html">
+            <div class="card-icon">⚖️</div>
+            <div>
+                <p class="card-title">天平推理</p>
+                <p class="card-desc">從平衡的天平推理，要放幾個才會平</p>
+            </div>
+        </a>
+        <a class="card card-pattern" href="pattern.html">
+            <div class="card-icon">🔁</div>
+            <div>
+                <p class="card-title">找規律</p>
+                <p class="card-desc">AB、AAB、ABC到數字規律，找出空格放什麼</p>
+            </div>
+        </a>
+    </div>
+
+</body>
+</html>

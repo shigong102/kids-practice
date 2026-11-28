@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>奇偶數進階挑戰 - 強化版</title>
+    <style>
+        body { font-family: 'PingFang TC', sans-serif; text-align: center; background-color: #f0f2f5; padding: 10px; }
+        .container { max-width: 960px; margin: auto; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .back-link { display: block; max-width: 960px; margin: 0 auto 10px; text-align: left; }
+        .back-link a { color: #10ac84; font-weight: bold; text-decoration: none; font-size: 14px; }
+
+        .controls { background: #ffffff; padding: 15px; border-radius: 15px; border: 2px solid #eee; margin-bottom: 15px; }
+        select { padding: 10px; font-size: 16px; border-radius: 8px; border: 2px solid #ddd; }
+
+        /* 模式切換按鈕基礎樣式 */
+        .btn-target {
+            padding: 15px 30px; font-size: 20px; border-radius: 12px; border: 4px solid transparent;
+            cursor: pointer; margin: 10px; font-weight: bold; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background-color: #eee; color: #777;
+        }
+
+        /* 奇數按鈕選中：橘色發光 */
+        #btn-odd.active {
+            background-color: #ff9f43; color: white; border-color: #e67e22;
+            transform: scale(1.1); box-shadow: 0 0 20px rgba(255, 159, 67, 0.6);
+        }
+
+        /* 偶數按鈕選中：藍綠色發光 */
+        #btn-even.active {
+            background-color: #10ac84; color: white; border-color: #0d8a6a;
+            transform: scale(1.1); box-shadow: 0 0 20px rgba(16, 172, 132, 0.6);
+        }
+
+        .btn-finish { background-color: #2ecc71; color: white; width: 100%; margin-top: 20px; font-size: 20px; border: none; padding: 15px; border-radius: 10px; cursor: pointer; }
+        .btn-reset { background-color: #95a5a6; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+
+        /* 表格樣式 */
+        table { margin: 15px auto; border-collapse: separate; border-spacing: 5px; }
+        td {
+            width: 45px; height: 45px; background-color: #fff; border: 2px solid #e0e0e0;
+            border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+
+        .selected { background-color: #3498db !important; color: white; border-color: #2980b9; transform: scale(0.95); }
+        .correct { background-color: #2ecc71 !important; color: white; border: 3px solid #27ae60 !important; }
+        .wrong { background-color: #e74c3c !important; color: white; border: 3px solid #c0392b !important; }
+
+        #target-display { font-size: 24px; font-weight: bold; margin: 15px 0; height: 35px; transition: color 0.3s; }
+        .game-over { pointer-events: none; opacity: 0.8; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+<div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+<div class="container">
+    <h2>🏆 奇偶數進階挑戰</h2>
+
+    <div class="controls">
+        <select id="grid-size" onchange="initGame()">
+            <option value="7">7 x 7</option>
+            <option value="8">8 x 8</option>
+            <option value="9" selected>9 x 9</option>
+        </select>
+        <button class="btn-reset" onclick="initGame()">🔄 重新出題</button>
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+        <button id="btn-odd" class="btn-target" onclick="setTarget('odd')">找奇數</button>
+        <button id="btn-even" class="btn-target" onclick="setTarget('even')">找偶數</button>
+        <div id="target-display">👉 請先選擇挑戰目標</div>
+    </div>
+
+    <table id="game-table"></table>
+
+    <button id="finish-btn" class="btn-finish" onclick="reviewAnswers()">✅ 點我檢查答案</button>
+    <div id="result-text" style="font-size: 22px; margin-top: 15px;"></div>
+</div>
+
+<script>
+    let currentTarget = '';
+    let isGameOver = false;
+    let currentGridSize = 9;
+
+    function computeCellPx(size) {
+        const screenWidth = window.innerWidth;
+        const maxTableWidth = Math.min(screenWidth - 40, 900);
+        const px = Math.floor((maxTableWidth - (size + 1) * 5) / size);
+        return Math.max(Math.min(px, 58), 24);
+    }
+
+    // 只調整格子尺寸，不重新出題、不清空已選的格子。
+    // 這樣手機轉向或捲動時位址列出現/消失觸發 resize，不會把小孩選好的格子洗掉。
+    function applyGridLayout() {
+        const px = computeCellPx(currentGridSize);
+        document.querySelectorAll('#game-table td').forEach(td => {
+            td.style.width = td.style.height = px + 'px';
+            td.style.fontSize = Math.max(Math.floor(px * 0.42), 12) + 'px';
+        });
+    }
+
+    function initGame() {
+        const size = parseInt(document.getElementById('grid-size').value);
+        currentGridSize = size;
+        const table = document.getElementById('game-table');
+        const display = document.getElementById('target-display');
+        const res = document.getElementById('result-text');
+        const finishBtn = document.getElementById('finish-btn');
+
+        table.innerHTML = '';
+        table.classList.remove('game-over');
+        res.innerText = '';
+        display.innerText = "👉 請先選擇挑戰目標";
+        display.style.color = "#333";
+        finishBtn.style.display = 'block';
+        currentTarget = '';
+        isGameOver = false;
+
+        document.querySelectorAll('.btn-target').forEach(b => b.classList.remove('active'));
+
+        let nums = Array.from({length: 99}, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+
+        for (let i = 0; i < size; i++) {
+            let row = document.createElement('tr');
+            for (let j = 0; j < size; j++) {
+                let cell = document.createElement('td');
+                cell.innerText = nums.pop();
+                cell.onclick = function() {
+                    if(!currentTarget) { alert("請先選擇要找奇數還是偶數！"); return; }
+                    this.classList.toggle('selected');
+                };
+                row.appendChild(cell);
+            }
+            table.appendChild(row);
+        }
+        applyGridLayout();
+    }
+
+    function setTarget(type) {
+        if(isGameOver) return;
+        currentTarget = type;
+
+        // 切換按鈕的高亮狀態
+        document.querySelectorAll('.btn-target').forEach(b => b.classList.remove('active'));
+        document.getElementById('btn-' + type).classList.add('active');
+
+        const display = document.getElementById('target-display');
+        display.innerText = "✨ 現在請找出所有的：" + (type === 'odd' ? '【奇數】' : '【偶數】');
+        display.style.color = (type === 'odd' ? '#e67e22' : '#10ac84');
+
+        // 重置格子
+        document.querySelectorAll('td').forEach(td => td.className = '');
+    }
+
+    function reviewAnswers() {
+        if (!currentTarget) { alert("請先選定目標！"); return; }
+
+        isGameOver = true;
+        const cells = document.querySelectorAll('td');
+        let score = 0;
+        let totalTarget = 0;
+
+        cells.forEach(cell => {
+            const val = parseInt(cell.innerText);
+            const isActuallyTarget = currentTarget === 'odd' ? (val % 2 !== 0) : (val % 2 === 0);
+            const isSelected = cell.classList.contains('selected');
+
+            if (isActuallyTarget) totalTarget++;
+
+            if (isSelected && isActuallyTarget) {
+                cell.className = 'correct'; score++;
+            } else if (isSelected && !isActuallyTarget) {
+                cell.className = 'wrong';
+            } else if (!isSelected && isActuallyTarget) {
+                cell.className = 'wrong';
+            }
+        });
+
+        document.getElementById('game-table').classList.add('game-over');
+        document.getElementById('finish-btn').style.display = 'none';
+        document.getElementById('result-text').innerHTML = `測驗完成！找到 ${score} / ${totalTarget} 個。<br><small style="color:red">紅色為漏選或錯選，綠色為正確</small>`;
+    }
+
+    window.onresize = applyGridLayout;
+    window.onload = initGame;
+</script>
+
+</body>
+</html>

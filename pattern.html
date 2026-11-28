@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🔁 找規律</title>
+<style>
+  *{-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#ede9fe,#e0f2fe);min-height:100vh;color:#334155;}
+  .container{max-width:600px;margin:0 auto;padding:12px;box-sizing:border-box;}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .back{color:#0369a1;text-decoration:none;font-weight:bold;}
+  h1{font-size:22px;margin:4px 0 6px;text-align:center;}
+  select{font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid #c4b5fd;background:#fff;}
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);box-sizing:border-box;}
+  .progress{text-align:center;color:#64748b;font-size:15px;margin-bottom:6px;}
+  .ask{text-align:center;font-size:17px;margin:4px 0 10px;}
+  #seq{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:10px 0 16px;}
+  .item{width:44px;height:44px;border-radius:12px;background:#f8fafc;border:2px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:bold;box-sizing:border-box;}
+  .item.num{font-size:24px;color:#4338ca;}
+  .item.blank{background:#fef9c3;border:3px dashed #eab308;color:#ca8a04;}
+  .item.filled{background:#bbf7d0;border-color:#22c55e;}
+  #opts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  .opt{width:76px;height:76px;font-size:38px;border:none;border-radius:16px;background:#ede9fe;cursor:pointer;touch-action:manipulation;font-family:inherit;font-weight:bold;color:#4338ca;}
+  .opt.numopt{font-size:28px;}
+  .opt:disabled{opacity:.5;}
+  .opt.right{background:#22c55e;color:#fff;opacity:1;} .opt.wrong{background:#ef4444;color:#fff;opacity:1;}
+  #msg{min-height:30px;text-align:center;font-size:18px;font-weight:bold;margin:12px 0 4px;}
+  .act{border:none;border-radius:12px;font-size:18px;padding:12px;width:100%;cursor:pointer;color:#fff;font-weight:bold;background:#8b5cf6;margin-top:10px;touch-action:manipulation;font-family:inherit;display:none;}
+  #result{text-align:center;display:none;}
+  #result .score{font-size:56px;font-weight:bold;color:#7c3aed;}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <a class="back" href="index.html">← 回首頁</a>
+    <div>難度：
+      <select id="level-sel" onchange="newRound()">
+        <option value="1">⭐ 入門（AB AB）</option>
+        <option value="2">⭐⭐ 簡單（AAB、ABC）</option>
+        <option value="3">⭐⭐⭐ 標準（4個一組、中間挖空）</option>
+        <option value="4">🏆 挑戰（數字規律）</option>
+      </select>
+    </div>
+  </div>
+  <h1>🔁 找規律</h1>
+  <div class="card">
+    <div id="quiz">
+      <div class="progress">第 <span id="qno">1</span> / <span id="qtotal">10</span> 題</div>
+      <div class="ask">❓ 那一格應該放什麼？</div>
+      <div id="seq"></div>
+      <div id="opts"></div>
+      <div id="msg"></div>
+      <button class="act" id="next-btn" onclick="nextQ()">下一題 ➜</button>
+    </div>
+    <div id="result">
+      <div style="font-size:20px">你的分數</div>
+      <div class="score" id="score"></div>
+      <div id="result-msg" style="font-size:18px;margin:6px 0"></div>
+      <button class="act" style="display:block" onclick="newRound()">🔄 再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var SETS=[
+  ['🔴','🔵','🟡','🟢','🟣','🟠'],
+  ['⭐','🌙','☀️','❤️','🔷','🍀'],
+  ['🐶','🐱','🐰','🐸','🐵','🐷'],
+  ['🍎','🍌','🍇','🍓','🍉','🍊']
+];
+var UNITS={ 1:['AB'], 2:['AAB','ABB','ABC'], 3:['AABB','ABCD','ABAC','AABC','ABCC'] };
+var TOTAL=10, qs=[], cur=0, correct=0, answered=false;
+
+function r(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+
+function genSymbolQ(level){
+  var set=shuffle(SETS[r(0,SETS.length-1)].slice());
+  var units=UNITS[level], unit=units[r(0,units.length-1)];
+  var map={}, letters='ABCD';
+  for(var i=0;i<4;i++) map[letters[i]]=set[i];
+  var len = level===1 ? 7 : (level===2 ? unit.length*2+1 : unit.length*2+2);
+  var seq=[]; for(var k=0;k<len;k++) seq.push(map[unit[k%unit.length]]);
+  // 入門/簡單：挖最後一格；標準：挖空位置隨機（但不挖第一組，讓小孩先看得到完整一組）
+  var blank = level<=2 ? len-1 : r(unit.length, len-1);
+  var ans=seq[blank];
+  var nOpt = level===1 ? 3 : (level===2 ? 3 : 4);
+  var used=unit.split('').filter(function(c,i,a){return a.indexOf(c)===i;}).map(function(c){return map[c];});
+  var pool=used.concat(set.slice(4)).filter(function(s){return s!==ans;});
+  var opts=[ans].concat(pool.slice(0,nOpt-1));
+  return { seq:seq, blank:blank, ans:ans, opts:shuffle(opts), isNum:false };
+}
+function genNumQ(){
+  var step=r(1,5), down=Math.random()<0.3, len=6, startV;
+  if(step===1) step=r(2,5);
+  if(down) startV=r(step*(len-1)+1, step*(len-1)+10); else startV=r(1,10);
+  var seq=[]; for(var i=0;i<len;i++) seq.push(down? startV-step*i : startV+step*i);
+  var blank = Math.random()<0.5 ? len-1 : r(2,len-2);
+  var ans=seq[blank];
+  var cand=[ans+1,ans-1,ans+step,ans-step,ans+2,ans-2,ans+step+1].filter(function(v,i,a){return v>0 && v!==ans && a.indexOf(v)===i;});
+  var opts=[ans].concat(shuffle(cand).slice(0,3));
+  return { seq:seq, blank:blank, ans:ans, opts:shuffle(opts), isNum:true, step:step, down:down };
+}
+function genQ(level){ return level===4 ? genNumQ() : genSymbolQ(level); }
+
+function newRound(){
+  var lv=+document.getElementById('level-sel').value;
+  qs=[]; for(var i=0;i<TOTAL;i++) qs.push(genQ(lv));
+  cur=0; correct=0;
+  document.getElementById('quiz').style.display='block';
+  document.getElementById('result').style.display='none';
+  document.getElementById('qtotal').textContent=TOTAL;
+  showQ();
+}
+function showQ(){
+  var q=qs[cur]; answered=false;
+  document.getElementById('qno').textContent=cur+1;
+  var s=document.getElementById('seq'); s.innerHTML='';
+  q.seq.forEach(function(v,i){
+    var d=document.createElement('div'); d.className='item'+(q.isNum?' num':'')+(i===q.blank?' blank':'');
+    d.id='item-'+i; d.textContent = i===q.blank ? '❓' : v; s.appendChild(d);
+  });
+  var o=document.getElementById('opts'); o.innerHTML='';
+  q.opts.forEach(function(v){
+    var b=document.createElement('button'); b.className='opt'+(q.isNum?' numopt':''); b.textContent=v;
+    b.onclick=function(){ answer(v,b); }; o.appendChild(b);
+  });
+  document.getElementById('msg').textContent='';
+  document.getElementById('next-btn').style.display='none';
+}
+function answer(v,el){
+  if(answered) return; answered=true;
+  var q=qs[cur];
+  document.querySelectorAll('.opt').forEach(function(b){ b.disabled=true; if(String(b.textContent)===String(q.ans)) b.classList.add('right'); });
+  var cell=document.getElementById('item-'+q.blank); cell.textContent=q.ans; cell.className='item filled'+(q.isNum?' num':'');
+  if(String(v)===String(q.ans)){ correct++; document.getElementById('msg').textContent='🎉 答對了！'; }
+  else {
+    el.classList.add('wrong');
+    document.getElementById('msg').textContent = q.isNum
+      ? '😅 答案是 '+q.ans+'（每次都'+(q.down?'少':'多')+' '+q.step+'）'
+      : '😅 答案是 '+q.ans+'，再看一次規律喔';
+  }
+  var nx=document.getElementById('next-btn');
+  nx.textContent = cur===TOTAL-1 ? '看分數 🏆' : '下一題 ➜';
+  nx.style.display='block';
+}
+function nextQ(){
+  cur++;
+  if(cur>=TOTAL){
+    var sc=Math.round(correct/TOTAL*100);
+    document.getElementById('quiz').style.display='none';
+    document.getElementById('result').style.display='block';
+    document.getElementById('score').textContent=sc;
+    document.getElementById('result-msg').textContent='答對 '+correct+' / '+TOTAL+' 題'+(sc===100?' 🏆 滿分！':sc>=80?' 👍 很棒！':' 💪 再接再厲！');
+  } else showQ();
+}
+newRound();
+</script>
+</body>
+</html>

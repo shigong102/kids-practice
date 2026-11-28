@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>小天才數學營 - 進階測驗版</title>
+    <style>
+        :root { --primary: #4CAF50; --danger: #ff5252; --accent: #ff9f43; --bg: #f8f9fa; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background: var(--bg); margin: 0; padding-bottom: 30px; display: flex; flex-direction: column; align-items: center; }
+
+        .tabs { display: flex; width: 100%; max-width: 760px; background: #fff; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); overflow-x: auto; }
+        .tab { flex: 1; padding: 15px 5px; text-align: center; cursor: pointer; font-weight: bold; background: #eee; border: none; font-size: 15px; transition: 0.2s; white-space: nowrap; }
+        .tab.active { background: var(--primary); color: white; }
+        .tab.exam { background: #6c5ce7; color: white; }
+        .tab.exam.active { background: #4834d4; }
+
+        .sub-menu { display: flex; gap: 10px; margin-top: 10px; }
+        .sub-btn { padding: 5px 12px; border-radius: 15px; border: 1px solid var(--primary); background: white; font-size: 13px; cursor: pointer; }
+        .sub-btn.active { background: var(--primary); color: white; }
+
+        .exam-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 16px; }
+        .exam-row:last-of-type { border-bottom: none; }
+        .exam-row-label { font-weight: bold; color: #333; }
+        .exam-row select { font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 2px solid #ddd; background: #fff; color: var(--primary); font-weight: bold; }
+
+        .container { width: 95%; max-width: 760px; background: white; margin-top: 15px; border-radius: 20px; padding: 15px; box-sizing: border-box; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .quiz-item { position: relative; padding: 12px 0; border-bottom: 1px solid #eee; }
+        .quiz-row { display: flex; align-items: center; justify-content: space-between; min-height: 50px; font-size: 20px; }
+        .q-text { font-weight: bold; color: #333; flex: 1; }
+        .ans-slot { width: 100px; height: 45px; border: 2px solid #ddd; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #fff; font-weight: bold; cursor: pointer; color: var(--primary); font-size: 24px; flex-shrink: 0; }
+        .ans-slot.active { border-color: var(--primary); background: #e8f5e9; box-shadow: 0 0 8px rgba(76,175,80,0.3); }
+
+        .quiz-item-wrap .quiz-row { flex-wrap: wrap; }
+        .quiz-item-wrap .q-text { font-size: 16px; line-height: 2.5; flex: 1 1 100%; margin: 6px 0 8px; }
+        .quiz-item-wrap .ans-slot { margin-left: auto; }
+
+        .choice-row { display: flex; gap: 10px; margin-top: 4px; }
+        .choice-btn { flex: 1; padding: 18px 8px; border: 2px solid #ddd; border-radius: 12px; background: #fff; font-weight: bold; font-size: 18px; cursor: pointer; color: #333; }
+        .choice-btn.selected { border-color: var(--primary); background: #e8f5e9; color: var(--primary); box-shadow: 0 0 8px rgba(76,175,80,0.3); }
+
+        /* 分與合樹狀圖：容器固定 170x130，三個格子用百分比座標定位（跟 SPLIT_LAYOUT 的數字一一對應），
+           SVG 用 viewBox 0 0 100 100 + preserveAspectRatio=none 非等比拉伸貼滿容器，座標才能跟格子的百分比共用同一組數字。 */
+        .split-item { padding: 14px 0; border-bottom: 1px solid #eee; }
+        .split-label { font-weight: bold; color: #333; text-align: center; margin-bottom: 2px; }
+        .split-tree { position: relative; width: 170px; height: 130px; margin: 10px auto 4px; }
+        .split-lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .split-box { position: absolute; width: 44px; height: 44px; transform: translate(-50%, -50%); box-sizing: border-box; }
+        .split-given { display: flex; align-items: center; justify-content: center; border: 2px solid #ccc; border-radius: 10px; background: #f5f5f5; font-weight: bold; font-size: 20px; color: #333; }
+        .ans-slot.split-box { width: 44px; height: 44px; font-size: 20px; }
+
+        /* 課本樣式：注音在國字右邊、直式排列（由上到下），DOM順序 rt 在前、base 在後，用 row-reverse 讓 base 顯示在左、rt 在右。
+           注音符號用 flex column 一個一個疊起來，不用 writing-mode（iPad Safari 對 writing-mode+inline-flex 排版不穩定，字會跑位），
+           純 flexbox 堆疊在各種瀏覽器/裝置上行為一致。 */
+        /* 注音字元不同字有1~4個符號，如果用行內排版讓注音跟著撐開該字的行高，
+           每個字的高度就會不一樣，混雜在句子裡（尤其現在題目常有數字穿插）看起來就會高高低低像波浪。
+           改成把注音用 absolute 定位「浮」在字的右邊，不佔用行高、不影響文字本身的基線對齊，
+           這樣不管這個字有幾個注音符號，字本身在整句裡的對齊都跟一般文字/數字一致。 */
+        .zy-char { position: relative; display: inline-block; margin-right: 0.5em; }
+        .zy-rt { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 1px; display: flex; flex-direction: column; align-items: center; white-space: nowrap; pointer-events: none; }
+        .zy-sym { font-size: 0.42em; line-height: 1; color: #888; font-weight: normal; user-select: none; }
+        .review-q .zy-sym { font-size: 0.38em; }
+
+        #floating-kbd {
+            display: none; background: #fff; padding: 10px; border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2); border: 1px solid #ddd;
+            grid-template-columns: repeat(3, 1fr); gap: 8px; width: 200px;
+            position: absolute; right: 0; top: 60px; z-index: 99;
+        }
+        .key { padding: 15px; background: #fdfdfd; border-radius: 8px; font-size: 20px; font-weight: bold; text-align: center; cursor: pointer; border: 1px solid #eee; user-select: none; }
+        .key:active { background: #eee; }
+        .key.action { background: #fff3e0; }
+        .key.next { grid-column: span 3; background: var(--primary); color: white; border: none; }
+
+        .review-item { padding: 15px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .review-q { font-size: 16px; font-weight: bold; }
+        .review-res { font-size: 15px; text-align: right; }
+        .txt-right { color: var(--primary); font-weight: bold; }
+        .txt-wrong { color: var(--danger); font-weight: bold; }
+
+        .btn-full { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 15px; font-size: 20px; font-weight: bold; cursor: pointer; margin-top: 15px; box-shadow: 0 4px 0 #388E3C; }
+        .btn-full:active { transform: translateY(2px); box-shadow: none; }
+        .animal-face { font-size: 40px; text-align: center; margin: 5px 0; }
+        .back-link { align-self: flex-start; margin: 10px 0 0 12px; }
+        .back-link a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 14px; }
+    </style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+
+<div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+<div class="tabs">
+    <button class="tab active" onclick="changeMode('multi', this)">乘法</button>
+    <button class="tab" onclick="changeMode('add', this)">加法</button>
+    <button class="tab" onclick="changeMode('sub', this)">減法</button>
+    <button class="tab" onclick="changeMode('split', this)">🧩 分與合</button>
+    <button class="tab" onclick="changeMode('comp', this)">比大小</button>
+    <button class="tab" onclick="changeMode('reverse', this)">🔄 陷阱題</button>
+    <button class="tab" onclick="changeMode('compare', this)">👫 比一比</button>
+    <button class="tab exam" onclick="changeMode('exam', this)">🏆 大會考</button>
+</div>
+
+<div id="sub-menu-container" style="margin-top:10px;"></div>
+
+<div class="container" id="exam-config" style="display:none;">
+    <h2 style="margin:0 0 4px;">🏆 大會考設定</h2>
+    <p style="color:#888; font-size:14px; margin:0 0 14px;">選每種題型要考幾題，設成「不考」就會跳過該題型（覺得陷阱題/比一比太難可以先不考或少考幾題）。</p>
+    <div class="exam-row"><span class="exam-row-label">乘法</span><select id="exam-sel-multi"></select></div>
+    <div class="exam-row"><span class="exam-row-label">加法</span><select id="exam-sel-add"></select></div>
+    <div class="exam-row"><span class="exam-row-label">減法</span><select id="exam-sel-sub"></select></div>
+    <div class="exam-row"><span class="exam-row-label">🧩 分與合</span><select id="exam-sel-split"></select></div>
+    <div class="exam-row"><span class="exam-row-label">比大小</span><select id="exam-sel-comp"></select></div>
+    <div class="exam-row"><span class="exam-row-label">🔄 陷阱題</span><select id="exam-sel-reverse"></select></div>
+    <div class="exam-row"><span class="exam-row-label">👫 比一比</span><select id="exam-sel-compare"></select></div>
+    <p id="exam-total" style="text-align:center; font-weight:bold; margin:16px 0 0; color:#333;"></p>
+    <button class="btn-full" onclick="confirmExamConfig()">開始大會考！</button>
+</div>
+
+<div class="container" id="quiz-screen">
+    <div class="animal-face">🦁 🦊 🦒</div>
+    <div id="quiz-list"></div>
+    <button class="btn-full" id="submit-btn" onclick="submitQuiz()">寫好了，交卷結算！</button>
+</div>
+
+<div class="container" id="result-screen" style="display:none;">
+    <div class="animal-face" id="final-ani"></div>
+    <h1 style="text-align:center; margin:0;" id="final-score"></h1>
+    <p id="final-msg" style="text-align:center; font-weight:bold;"></p>
+
+    <div id="review-area">
+        <h3 style="border-left: 5px solid var(--primary); padding-left: 10px; margin-top: 25px;">測驗檢核表</h3>
+        <div id="review-list"></div>
+    </div>
+    <button class="btn-full" onclick="backToMenu()">回主選單</button>
+</div>
+
+<div id="floating-kbd">
+    <div class="key" onclick="kp('1')">1</div><div class="key" onclick="kp('2')">2</div><div class="key" onclick="kp('3')">3</div>
+    <div class="key" onclick="kp('4')">4</div><div class="key" onclick="kp('5')">5</div><div class="key" onclick="kp('6')">6</div>
+    <div class="key" onclick="kp('7')">7</div><div class="key" onclick="kp('8')">8</div><div class="key" onclick="kp('9')">9</div>
+    <div class="key action" onclick="kp('C')">重填</div><div class="key" onclick="kp('0')">0</div><div class="key action" onclick="kp('D')">←</div>
+    <div class="key next" onclick="goNext()">完成，下一題 ⬇️</div>
+</div>
+
+<script>
+    let mode = 'multi', subMode = '2dig', questions = [], activeIdx = -1;
+    const kbd = document.getElementById('floating-kbd');
+
+    const EXAM_TYPES = ['multi','add','sub','split','comp','reverse','compare'];
+    let examConfig = { multi: 0, add: 0, sub: 0, split: 0, comp: 0, reverse: 0, compare: 0 };
+
+    function initExamConfigUI() {
+        EXAM_TYPES.forEach(type => {
+            const sel = document.getElementById('exam-sel-' + type);
+            sel.innerHTML = '<option value="0">不考</option>' +
+                Array.from({length: 50}, (_, i) => i + 1).map(n => `<option value="${n}">${n} 題</option>`).join('');
+            sel.value = examConfig[type];
+            sel.onchange = () => setExamCount(type, sel.value);
+        });
+        updateExamTotal();
+    }
+
+    function setExamCount(type, val) {
+        examConfig[type] = parseInt(val);
+        updateExamTotal();
+    }
+
+    function updateExamTotal() {
+        const total = EXAM_TYPES.reduce((sum, t) => sum + examConfig[t], 0);
+        document.getElementById('exam-total').innerText = `總題數：${total} 題`;
+    }
+
+    function confirmExamConfig() {
+        const total = EXAM_TYPES.reduce((sum, t) => sum + examConfig[t], 0);
+        if (total === 0) { alert('至少要選一種題型，題數不能全部是「不考」喔！'); return; }
+        document.getElementById('exam-config').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        renderQuiz();
+    }
+
+    function buildExamQuestions() {
+        let qs = [];
+        EXAM_TYPES.forEach(type => {
+            for (let i = 0; i < examConfig[type]; i++) qs.push(generateQ(type));
+        });
+        // 洗牌，避免題型固定按區塊出現，小孩能提前猜到下一題類型
+        for (let i = qs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [qs[i], qs[j]] = [qs[j], qs[i]];
+        }
+        return qs;
+    }
+
+    function changeMode(m, el) {
+        mode = m;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        kbd.style.display = 'none';
+        document.getElementById('result-screen').style.display = 'none';
+
+        const subContainer = document.getElementById('sub-menu-container');
+        subContainer.innerHTML = "";
+
+        if (mode === 'add' || mode === 'sub') {
+            subContainer.innerHTML = `
+                <div class="sub-menu">
+                    <button class="sub-btn active" onclick="setSubMode('2dig', this)">二位數</button>
+                    <button class="sub-btn" onclick="setSubMode('3dig', this)">三位數</button>
+                </div>`;
+            subMode = '2dig';
+        }
+
+        if (mode === 'exam') {
+            document.getElementById('quiz-screen').style.display = 'none';
+            document.getElementById('exam-config').style.display = 'block';
+            updateExamTotal();
+            return;
+        }
+        document.getElementById('exam-config').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        renderQuiz();
+    }
+
+    // 「回主選單」改成直接切回乘法分頁，不整頁重新載入。
+    // 這個頁面實際渲染在 Apps Script 的沙盒 iframe（script.googleusercontent.com）裡，
+    // 2026-11 實測發現在這個 iframe 裡呼叫 location.reload() 會導致 iframe 的 src
+    // 跳到一個 OAuth 對話框的網址（...userCodeAppPanel?createOAuthDialog=true），畫面整個變空白，
+    // 而且不會拋出任何 JS 例外（console 完全沒有錯誤訊息），所以不能用例外處理去補救，只能避免重載。
+    function backToMenu() {
+        document.getElementById('result-screen').style.display = 'none';
+        changeMode('multi', document.querySelector('.tab'));
+    }
+
+    function setSubMode(s, el) {
+        subMode = s;
+        document.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('quiz-screen').style.display = 'block';
+        renderQuiz();
+    }
+
+    // ---- 注音標註（陷阱題／比一比是純文字句子，6歲小孩還在學注音需要標音）----
+    const ZY = {
+        '小':'ㄒㄧㄠˇ','明':'ㄇㄧㄥˊ','華':'ㄏㄨㄚˊ','美':'ㄇㄟˇ','安':'ㄢ','阿':'ㄚ','凱':'ㄎㄞˇ','芸':'ㄩㄣˊ','傑':'ㄐㄧㄝˊ','茜':'ㄑㄧㄢˋ','寶':'ㄅㄠˇ','魚':'ㄩˊ',
+        '糖':'ㄊㄤˊ','果':'ㄍㄨㄛˇ','貼':'ㄊㄧㄝ','紙':'ㄓˇ','彈':'ㄊㄢˊ','珠':'ㄓㄨ','鉛':'ㄑㄧㄢ','筆':'ㄅㄧˇ','故':'ㄍㄨˋ','事':'ㄕˋ','書':'ㄕㄨ',
+        '顆':'ㄎㄜ','張':'ㄓㄤ','枝':'ㄓ','本':'ㄅㄣˇ',
+        '身':'ㄕㄣ','高':'ㄍㄠ','公':'ㄍㄨㄥ','分':'ㄈㄣ','矮':'ㄞˇ',
+        '有':'ㄧㄡˇ','比':'ㄅㄧˇ','請':'ㄑㄧㄥˇ','問':'ㄨㄣˋ','幾':'ㄐㄧˇ','多':'ㄉㄨㄛ','少':'ㄕㄠˇ',
+        '哥':'ㄍㄜ','弟':'ㄉㄧˋ','姐':'ㄐㄧㄝˇ','妹':'ㄇㄟˋ','爸':'ㄅㄚˋ','媽':'ㄇㄚ','貓':'ㄇㄠ','咪':'ㄇㄧ','狗':'ㄍㄡˇ','大':'ㄉㄚˋ','熊':'ㄒㄩㄥˊ','兔':'ㄊㄨˋ',
+        '胖':'ㄆㄤˋ','瘦':'ㄕㄡˋ','年':'ㄋㄧㄢˊ','紀':'ㄐㄧˋ',
+        '的':'˙ㄉㄜ','較':'ㄐㄧㄠˋ','是':'ㄕˋ','誰':'ㄕㄟˊ',
+        '未':'ㄨㄟˋ','填':'ㄊㄧㄢˊ',
+        '體':'ㄊㄧˇ','重':'ㄓㄨㄥˋ','輕':'ㄑㄧㄥ','斤':'ㄐㄧㄣ','歲':'ㄙㄨㄟˋ'
+    };
+
+    // 把字串裡每個有收錄的中文字加上注音（國字正常排版、注音符號直式浮在右邊不佔行高），其餘字元（數字、符號）原樣輸出。
+    function zy(str) {
+        if (str === undefined || str === null) return '';
+        return String(str).split('').map(ch => {
+            if (!ZY[ch]) return ch;
+            const symbols = ZY[ch].split('').map(sym => `<span class="zy-sym">${sym}</span>`).join('');
+            return `<span class="zy-char"><span class="zy-base">${ch}</span><span class="zy-rt">${symbols}</span></span>`;
+        }).join('');
+    }
+
+    // ---- 「反向思考（基準量與比較量）」陷阱題 ----
+    // 孩子看到「多/高」就想加、看到「少/矮」就想減，但當題目給的是
+    // 「比較量」、問的是「基準量」時，運算方向其實要反過來。
+    const RV_NAMES = ['小明','小華','小美','小安','阿凱','小芸','小傑','小茜','阿寶','小魚'];
+    const RV_ITEMS = [
+        { unit: '顆', noun: '糖果' },
+        { unit: '張', noun: '貼紙' },
+        { unit: '顆', noun: '彈珠' },
+        { unit: '枝', noun: '鉛筆' },
+        { unit: '本', noun: '故事書' }
+    ];
+
+    function pickTwoNames() {
+        const pool = [...RV_NAMES];
+        const a = pool.splice(r(0, pool.length - 1), 1)[0];
+        const b = pool.splice(r(0, pool.length - 1), 1)[0];
+        return [a, b];
+    }
+
+    function generateReverseQ() {
+        const [nameA, nameB] = pickTwoNames();
+        const isHeight = r(0, 3) === 0;
+
+        let unit, noun, moreWord, lessWord, N, base;
+        if (isHeight) {
+            unit = '公分'; noun = ''; moreWord = '高'; lessWord = '矮';
+            base = r(100, 150); N = r(3, 20);
+        } else {
+            const item = RV_ITEMS[r(0, RV_ITEMS.length - 1)];
+            unit = item.unit; noun = item.noun; moreWord = '多'; lessWord = '少';
+            base = r(10, 20); N = r(1, Math.min(9, base - 1));
+        }
+
+        const isMore = r(0, 1) === 0;
+        const word = isMore ? moreWord : lessWord;
+        const countB = base;
+        const countA = isMore ? base + N : base - N;
+        const giveA = r(0, 9) < 6; // 六成機率考「給比較量、問基準量」的陷阱題
+
+        const possess = (name, count) => isHeight ? `${name}身高 ${count} 公分` : `${name}有 ${count} ${unit}${noun}`;
+        const ask = (name) => isHeight ? `請問${name}身高幾公分？` : `請問${name}有幾${unit}${noun}？`;
+
+        let text, ans;
+        if (giveA) {
+            text = `${possess(nameA, countA)}，比${nameB}${word}${N}${unit}，${ask(nameB)}`;
+            ans = countB;
+        } else {
+            text = `${possess(nameB, countB)}，${nameA}比${nameB}${word}${N}${unit}，${ask(nameA)}`;
+            ans = countA;
+        }
+
+        return { q: text, a: ans, user: "", type: 'input', long: true };
+    }
+
+    // ---- 「比一比」左右選擇題 ----
+    // 先分別講出兩個人（或動物）各自的數字（例如「小華有3顆糖果，小明有6顆糖果」），
+    // 句子前段是說明，後段才問「請問誰比較多/少」，孩子要實際比較兩個數字大小，
+    // 而不是只憑一句話的關鍵字反射作答。
+    // biggerCats：這個配對的第一個名字，在哪些比較類別上「名字本身的意思」就規定一定要比較大／多，
+    // 例如「哥哥」定義上就是年紀比「弟弟」大，數字亂數出來不能違背這件事，否則會出現「哥哥4歲、弟弟15歲」這種矛盾。
+    const CMP_NAME_PAIRS = [
+        { pair: ['哥哥','弟弟'], biggerCats: ['age'] },
+        { pair: ['姐姐','妹妹'], biggerCats: ['age'] },
+        { pair: ['爸爸','媽媽'], biggerCats: [] },
+        { pair: ['貓咪','小狗'], biggerCats: [] },
+        { pair: ['大熊','小兔'], biggerCats: ['count', 'height', 'weight'] }
+    ];
+    const CMP_COUNT_ITEMS = [
+        { unit: '顆', noun: '糖果' },
+        { unit: '張', noun: '貼紙' },
+        { unit: '顆', noun: '彈珠' }
+    ];
+    const CMP_CATEGORIES = [
+        { type: 'count', min: 1, max: 12, more: '多', less: '少' },
+        { type: 'height', min: 90, max: 150, more: '高', less: '矮' },
+        { type: 'weight', min: 10, max: 60, more: '重', less: '輕' },
+        { type: 'age', min: 3, max: 15, more: '大', less: '小' }
+    ];
+
+    function pickComparePair() {
+        if (r(0, 1) === 0) {
+            const entry = CMP_NAME_PAIRS[r(0, CMP_NAME_PAIRS.length - 1)];
+            return { names: entry.pair, biggerCats: entry.biggerCats };
+        }
+        return { names: pickTwoNames(), biggerCats: [] };
+    }
+
+    function describePerson(name, val, cat, item) {
+        if (cat.type === 'count') return `${name}有 ${val} ${item.unit}${item.noun}`;
+        if (cat.type === 'height') return `${name}身高 ${val} 公分`;
+        if (cat.type === 'weight') return `${name}體重 ${val} 公斤`;
+        return `${name} ${val} 歲`;
+    }
+
+    function generateCompareQ() {
+        const { names: [nameA, nameB], biggerCats } = pickComparePair();
+        const cat = CMP_CATEGORIES[r(0, CMP_CATEGORIES.length - 1)];
+        const item = cat.type === 'count' ? CMP_COUNT_ITEMS[r(0, CMP_COUNT_ITEMS.length - 1)] : null;
+
+        let valA = r(cat.min, cat.max);
+        let valB;
+        do { valB = r(cat.min, cat.max); } while (valB === valA);
+
+        // 名字本身有大小/年紀含意的配對，數字要照著語意排，不能隨機出現矛盾組合。
+        if (biggerCats.includes(cat.type) && valA < valB) {
+            [valA, valB] = [valB, valA];
+        }
+
+        const askMore = r(0, 1) === 0;
+        const word = askMore ? cat.more : cat.less;
+        const aWins = askMore ? (valA > valB) : (valA < valB);
+        const correctName = aWins ? nameA : nameB;
+
+        const text = `${describePerson(nameA, valA, cat, item)}，${describePerson(nameB, valB, cat, item)}，請問誰比較${word}？`;
+
+        return { q: text, a: correctName, user: "", type: 'choice', long: true, left: nameA, right: nameB };
+    }
+
+    // ---- 「分與合」樹狀圖（小一：10以內的分與合）----
+    // 總數 total（2~10，確保兩個部分數都能≥1、不會出現0）分成 partA/partB。
+    // 兩種題型：
+    //   sum  ：partA、partB 都給，總數格空白，小孩填總數（合）。
+    //   part ：總數和其中一個部分數給，另一個部分數空白，小孩填另一個部分數（分，跟課本學習單同款）。
+    // orientation 決定「總數格」畫在樹狀圖的上/下/左/右，part模式下blankNode再隨機決定是哪一個部分數格——
+    // 兩層隨機疊加，小孩不能靠固定位置記答案，一定要看懂箭頭方向（總數→部分＝分；部分→總數＝合）才能判斷怎麼算。
+    const SPLIT_LAYOUT = {
+        top:    { apex: [50, 16], legA: [22, 84], legB: [78, 84] },
+        bottom: { apex: [50, 84], legA: [22, 16], legB: [78, 16] },
+        left:   { apex: [14, 50], legA: [82, 22], legB: [82, 78] },
+        right:  { apex: [86, 50], legA: [18, 22], legB: [18, 78] }
+    };
+    const SPLIT_ORIENTATIONS = ['top', 'bottom', 'left', 'right'];
+
+    function generateSplitQ() {
+        const total = r(2, 10);
+        let pA = r(1, total - 1);
+        let pB = total - pA;
+        if (r(0, 1) === 0) { [pA, pB] = [pB, pA]; }
+
+        const mode = r(0, 1) === 0 ? 'sum' : 'part';
+        const orientation = SPLIT_ORIENTATIONS[r(0, 3)];
+        let blankNode, ans;
+        if (mode === 'sum') {
+            blankNode = 'apex';
+            ans = total;
+        } else {
+            blankNode = r(0, 1) === 0 ? 'legA' : 'legB';
+            ans = (blankNode === 'legA') ? pA : pB;
+        }
+
+        const sA = (blankNode === 'legA') ? '?' : pA;
+        const sB = (blankNode === 'legB') ? '?' : pB;
+        const sT = (blankNode === 'apex') ? '?' : total;
+
+        return {
+            type: 'input', qType: 'split', q: `${sA} + ${sB} = ${sT}`, a: ans, user: '',
+            total: total, partA: pA, partB: pB, mode: mode, orientation: orientation, blankNode: blankNode
+        };
+    }
+
+    // 畫單一題的樹狀圖 HTML：三個格子依 orientation 的百分比座標定位，箭頭方向依 mode 決定起訖點。
+    function renderSplitTree(q, i) {
+        const L = SPLIT_LAYOUT[q.orientation];
+        const [ax, ay] = L.apex, [lax, lay] = L.legA, [lbx, lby] = L.legB;
+
+        function nodeHtml(role, val, x, y) {
+            if (q.blankNode === role) {
+                return `<div class="ans-slot split-box" id="slot-${i}" style="left:${x}%;top:${y}%;" onclick="openKbd(event, ${i})"></div>`;
+            }
+            return `<div class="split-box split-given" style="left:${x}%;top:${y}%;">${val}</div>`;
+        }
+
+        const [l1x1, l1y1, l1x2, l1y2] = (q.mode === 'part') ? [ax, ay, lax, lay] : [lax, lay, ax, ay];
+        const [l2x1, l2y1, l2x2, l2y2] = (q.mode === 'part') ? [ax, ay, lbx, lby] : [lbx, lby, ax, ay];
+
+        return `
+            <div class="split-tree">
+                <svg class="split-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <defs><marker id="arrow-${i}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4a90d9"></path></marker></defs>
+                    <line x1="${l1x1}" y1="${l1y1}" x2="${l1x2}" y2="${l1y2}" stroke="#4a90d9" stroke-width="2.4" marker-end="url(#arrow-${i})"/>
+                    <line x1="${l2x1}" y1="${l2y1}" x2="${l2x2}" y2="${l2y2}" stroke="#4a90d9" stroke-width="2.4" marker-end="url(#arrow-${i})"/>
+                </svg>
+                ${nodeHtml('apex', q.total, ax, ay)}
+                ${nodeHtml('legA', q.partA, lax, lay)}
+                ${nodeHtml('legB', q.partB, lbx, lby)}
+            </div>`;
+    }
+
+    function generateQ(type) {
+        if (type === 'reverse') return generateReverseQ();
+        if (type === 'compare') return generateCompareQ();
+        if (type === 'split') return generateSplitQ();
+
+        let n1, n2, txt, ans, displayType = 'input';
+        if (type === 'multi') {
+            n1=r(2,9); n2=r(2,9); txt=`${n1} × ${n2}`; ans=n1*n2;
+        } else if (type === 'add') {
+            let range = (subMode === '3dig' ? [100, 899] : [10, 89]);
+            n1=r(range[0], range[1]); n2=r(1,9); txt=`${n1} + ${n2}`; ans=n1+n2;
+        } else if (type === 'sub') {
+            let range = (subMode === '3dig' ? [100, 999] : [10, 99]);
+            n1=r(range[0], range[1]); n2=r(1,9); txt=`${n1} - ${n2}`; ans=n1-n2;
+        } else if (type === 'comp') {
+            n1=r(0,99); n2=r(0,99); let s=['>','<','='][r(0,2)]; txt=`${n1} ${s} ${n2}`;
+            if(s==='>') ans=(n1>n2?"O":"X"); else if(s==='<') ans=(n1<n2?"O":"X"); else ans=(n1===n2?"O":"X");
+            displayType = 'ox';
+        }
+        return { q: txt, a: ans, user: "", type: displayType };
+    }
+
+    function renderQuiz() {
+        const list = document.getElementById('quiz-list');
+        list.innerHTML = "";
+        questions = [];
+
+        if (mode === 'exam') {
+            questions = buildExamQuestions();
+        } else {
+            for (let i = 0; i < 10; i++) questions.push(generateQ(mode));
+        }
+
+        questions.forEach((q, i) => {
+            const div = document.createElement('div');
+            div.id = `item-${i}`;
+            if (q.type === 'choice') {
+                div.className = 'quiz-item quiz-item-wrap';
+                div.innerHTML = `
+                    <div class="quiz-row">
+                        <span class="q-text">${i+1}. ${zy(q.q)}</span>
+                    </div>
+                    <div class="choice-row">
+                        <button type="button" class="choice-btn" id="choice-${i}-L" onclick="pickChoice(event, ${i}, 'left')">${zy(q.left)}</button>
+                        <button type="button" class="choice-btn" id="choice-${i}-R" onclick="pickChoice(event, ${i}, 'right')">${zy(q.right)}</button>
+                    </div>
+                `;
+            } else if (q.qType === 'split') {
+                div.className = 'quiz-item split-item';
+                div.innerHTML = `<div class="split-label">${i+1}. 分與合</div>${renderSplitTree(q, i)}`;
+            } else {
+                div.className = 'quiz-item' + (q.long ? ' quiz-item-wrap' : '');
+                div.innerHTML = `
+                    <div class="quiz-row">
+                        <span class="q-text">${i+1}. ${zy(q.q)}${q.long ? '' : ' ='}</span>
+                        <div class="ans-slot" id="slot-${i}" onclick="openKbd(event, ${i})"></div>
+                    </div>
+                `;
+            }
+            list.appendChild(div);
+        });
+    }
+
+    // 直接點擊左／右選項作答（比一比題型），不開數字鍵盤。
+    function pickChoice(e, idx, side) {
+        e.stopPropagation();
+        const q = questions[idx];
+        q.user = (side === 'left') ? q.left : q.right;
+        document.getElementById(`choice-${idx}-L`).classList.toggle('selected', side === 'left');
+        document.getElementById(`choice-${idx}-R`).classList.toggle('selected', side === 'right');
+        kbd.style.display = 'none';
+        document.querySelectorAll('.ans-slot').forEach(s => s.classList.remove('active'));
+    }
+
+    // 主動點擊某一題的答案格：input 類型開鍵盤，OX 類型直接切換。
+    function openKbd(e, idx) {
+        e.stopPropagation();
+        const q = questions[idx];
+        const slot = document.getElementById(`slot-${idx}`);
+
+        if (q.type === 'ox') {
+            q.user = (q.user === "" || q.user === "X") ? "O" : "X";
+            slot.innerText = q.user;
+            kbd.style.display = 'none';
+            document.querySelectorAll('.ans-slot').forEach(s => s.classList.remove('active'));
+            return;
+        }
+
+        focusQuestion(idx);
+    }
+
+    // 導覽到某一題（不會幫忙作答）：只有 input 類型會打開鍵盤並定位，
+    // OX／choice 類型不需要鍵盤，只單純關閉鍵盤、捲動過去讓孩子自己點。
+    function focusQuestion(idx) {
+        activeIdx = idx;
+        const q = questions[idx];
+        document.querySelectorAll('.ans-slot').forEach(s => s.classList.remove('active'));
+
+        if (q.type !== 'input') {
+            kbd.style.display = 'none';
+            return;
+        }
+
+        const slot = document.getElementById(`slot-${idx}`);
+        slot.classList.add('active');
+        slot.closest('.quiz-item').appendChild(kbd);
+        kbd.style.display = 'grid';
+    }
+
+    function kp(val) {
+        let u = questions[activeIdx].user;
+        if (val === 'C') u = "";
+        else if (val === 'D') u = u.slice(0, -1);
+        else if (u.length < 4) u += val;
+        questions[activeIdx].user = u;
+        document.getElementById(`slot-${activeIdx}`).innerText = u;
+    }
+
+    function goNext() {
+        if (activeIdx < questions.length - 1) {
+            const prevIdx = activeIdx;
+            focusQuestion(activeIdx + 1);
+            document.getElementById(`item-${prevIdx}`).scrollIntoView({behavior: 'smooth', block: 'center'});
+        } else {
+            kbd.style.display = 'none';
+            document.querySelectorAll('.ans-slot').forEach(s => s.classList.remove('active'));
+        }
+    }
+
+    function submitQuiz() {
+        let correctCount = 0, total = questions.length;
+        const reviewList = document.getElementById('review-list');
+        reviewList.innerHTML = "";
+
+        questions.forEach((q, i) => {
+            const isRight = (String(q.user) === String(q.a));
+            if (isRight) correctCount++;
+
+            const div = document.createElement('div');
+            div.className = 'review-item';
+            div.innerHTML = `
+                <div class="review-q">${i+1}. ${zy(q.q)}</div>
+                <div class="review-res">
+                    ${isRight ? `<span class="txt-right">⭕ 正確</span>` :
+                    `<span class="txt-wrong">❌ 錯誤 (答:${q.user ? zy(q.user) : zy('未填')})</span><br><small>正解: ${zy(q.a)}</small>`}
+                </div>
+            `;
+            reviewList.appendChild(div);
+        });
+
+        const score = Math.round((correctCount / total) * 100);
+
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-score').innerText = score + " 分";
+
+        const ani = document.getElementById('final-ani');
+        const msg = document.getElementById('final-msg');
+        let passMark = (mode === 'exam' ? 80 : 70);
+
+        if (score >= passMark) {
+            ani.innerText = "🏆 🥇 🌈";
+            msg.innerText = "你是數學小天才！超棒的！";
+            msg.style.color = "green";
+        } else {
+            ani.innerText = "💡 📚 ✍️";
+            msg.innerText = "加油！再多練習幾次會更好喔！";
+            msg.style.color = "orange";
+        }
+        window.scrollTo(0,0);
+    }
+
+    function r(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+    document.addEventListener('click', () => {
+        kbd.style.display = 'none';
+        document.querySelectorAll('.ans-slot').forEach(s => s.classList.remove('active'));
+    });
+    kbd.addEventListener('click', (e) => e.stopPropagation());
+
+    initExamConfigUI();
+    renderQuiz();
+</script>
+
+</body>
+</html>

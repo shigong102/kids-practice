@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🧩 水果數獨</title>
+<style>
+  *{-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#fce7f3,#e0f2fe);min-height:100vh;color:#334155;}
+  .container{max-width:520px;margin:0 auto;padding:12px;box-sizing:border-box;}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .back{color:#0369a1;text-decoration:none;font-weight:bold;}
+  h1{font-size:22px;margin:4px 0 6px;text-align:center;}
+  .rule{text-align:center;font-size:14px;color:#64748b;margin-bottom:10px;}
+  select{font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid #f9a8d4;background:#fff;}
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);box-sizing:border-box;}
+  #board-wrap{width:100%;}
+  #board{display:grid;grid-template-columns:repeat(4,1fr);margin:0 auto;border:4px solid #475569;border-radius:10px;overflow:hidden;}
+  .cell{display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #cbd5e1;box-sizing:border-box;cursor:pointer;position:relative;user-select:none;line-height:1;}
+  .cell.given{background:#f1f5f9;cursor:default;}
+  .cell.b-right{border-right:3px solid #475569;}
+  .cell.b-bottom{border-bottom:3px solid #475569;}
+  .cell.sel{background:#fef08a;}
+  .cell.same{background:#fef9c3;}
+  .cell.wrong{background:#fecaca;}
+  .cell.right{background:#bbf7d0;}
+  #picker{display:flex;gap:8px;justify-content:center;margin:14px 0 6px;}
+  .pick{font-size:34px;border:none;border-radius:14px;background:#fdf2f8;width:64px;height:64px;cursor:pointer;touch-action:manipulation;}
+  .pick.erase{font-size:26px;background:#f1f5f9;}
+  #msg{min-height:30px;text-align:center;font-size:19px;font-weight:bold;margin:8px 0;}
+  .act-row{display:flex;gap:8px;}
+  .act{border:none;border-radius:12px;font-size:17px;padding:12px 6px;flex:1;cursor:pointer;color:#fff;font-weight:bold;touch-action:manipulation;font-family:inherit;}
+  .check{background:#22c55e;} .new{background:#8b5cf6;}
+  .stats{text-align:center;font-size:15px;color:#64748b;margin-top:8px;}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <a class="back" href="index.html">← 回首頁</a>
+    <div>難度：
+      <select id="level-sel" onchange="newGame()">
+        <option value="4">⭐ 入門（空 4 格）</option>
+        <option value="6">⭐⭐ 簡單（空 6 格）</option>
+        <option value="8">⭐⭐⭐ 標準（空 8 格）</option>
+        <option value="10">🏆 挑戰（空 10 格）</option>
+      </select>
+    </div>
+  </div>
+  <h1>🧩 水果數獨</h1>
+  <div class="rule">每一橫排、每一直排、每個粗框框裡<br>🍎🍌🍇🍓 都只能出現一次！</div>
+  <div class="card">
+    <div id="board-wrap"><div id="board"></div></div>
+    <div id="picker"></div>
+    <div id="msg">點一個空格，再選水果</div>
+    <div class="act-row">
+      <button class="act check" onclick="checkAll()">✅ 檢查</button>
+      <button class="act new" onclick="newGame()">🔄 換新題目</button>
+    </div>
+    <div class="stats">完成：<span id="done-count">0</span> 題 ⭐</div>
+  </div>
+</div>
+
+<script>
+var SYM=['🍎','🍌','🍇','🍓'];
+var sol=[], puz=[], user=[], given=[], selCell=null, doneCount=0, finished=false;
+
+function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+
+// 從一個合法的基本盤面做「保持合法」的變換：換符號、宮內換列/行、換宮、轉置
+function genSolution(){
+  var g=[[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]];
+  var perm=shuffle([0,1,2,3]);
+  g=g.map(function(row){return row.map(function(v){return perm[v];});});
+  var bands=shuffle([0,1]), rows=[];
+  bands.forEach(function(b){ shuffle([0,1]).forEach(function(k){ rows.push(g[b*2+k]); }); });
+  g=rows;
+  var stacks=shuffle([0,1]), cols=[];
+  stacks.forEach(function(s){ shuffle([0,1]).forEach(function(k){ cols.push(s*2+k); }); });
+  g=g.map(function(row){return cols.map(function(c){return row[c];});});
+  if(Math.random()<0.5) g=g[0].map(function(_,c){return g.map(function(row){return row[c];});});
+  return g;
+}
+function canPlace(g,r,c,v){
+  for(var i=0;i<4;i++){ if(g[r][i]===v||g[i][c]===v) return false; }
+  var br=r-r%2, bc=c-c%2;
+  for(var y=br;y<br+2;y++) for(var x=bc;x<bc+2;x++) if(g[y][x]===v) return false;
+  return true;
+}
+function countSolutions(g, limit){
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++) if(g[r][c]===-1){
+    var n=0;
+    for(var v=0;v<4;v++) if(canPlace(g,r,c,v)){
+      g[r][c]=v; n+=countSolutions(g,limit-n); g[r][c]=-1;
+      if(n>=limit) return n;
+    }
+    return n;
+  }
+  return 1;
+}
+// 挖空時每挖一格都檢查「答案還是唯一」，挖不到目標數就整題重來
+function genPuzzle(holes){
+  for(var t=0;t<200;t++){
+    var s=genSolution(), p=s.map(function(r){return r.slice();});
+    var cells=shuffle([...Array(16).keys()]), removed=0;
+    for(var i=0;i<cells.length && removed<holes;i++){
+      var r=Math.floor(cells[i]/4), c=cells[i]%4, keep=p[r][c];
+      p[r][c]=-1;
+      if(countSolutions(p.map(function(x){return x.slice();}),2)!==1) p[r][c]=keep; else removed++;
+    }
+    if(removed===holes) return {sol:s, puz:p};
+  }
+  return null;
+}
+
+function newGame(){
+  var holes=+document.getElementById('level-sel').value;
+  var G=genPuzzle(holes);
+  sol=G.sol; puz=G.puz;
+  user=puz.map(function(r){return r.slice();});
+  given=puz.map(function(r){return r.map(function(v){return v!==-1;});});
+  selCell=null; finished=false;
+  buildBoard(); setMsg('點一個空格，再選水果');
+}
+function computeCellPx(){
+  var w=document.getElementById('board-wrap').clientWidth-8;
+  return Math.max(56, Math.min(96, Math.floor(w/4)));
+}
+var cellEls=[];
+function buildBoard(){
+  var b=document.getElementById('board'); b.innerHTML=''; cellEls=[];
+  for(var r=0;r<4;r++){ cellEls.push([]); for(var c=0;c<4;c++){
+    var el=document.createElement('div');
+    el.onclick=(function(rr,cc){return function(){ selectCell(rr,cc); };})(r,c);
+    b.appendChild(el); cellEls[r].push(el);
+  }}
+  applyLayout(); render();
+}
+function applyLayout(){
+  var px=computeCellPx(), b=document.getElementById('board');
+  b.style.width=(px*4+8)+'px';
+  cellEls.forEach(function(row){ row.forEach(function(el){ el.style.height=px+'px'; el.style.fontSize=Math.floor(px*0.55)+'px'; }); });
+}
+function render(marks){
+  marks=marks||{};
+  var selVal = selCell ? user[selCell[0]][selCell[1]] : -1;
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++){
+    var el=cellEls[r][c], cls='cell';
+    if(given[r][c]) cls+=' given';
+    if(c===1) cls+=' b-right';
+    if(r===1) cls+=' b-bottom';
+    if(selCell && selCell[0]===r && selCell[1]===c) cls+=' sel';
+    else if(selVal!==-1 && user[r][c]===selVal) cls+=' same';
+    if(marks[r+','+c]) cls+=' '+marks[r+','+c];
+    el.className=cls;
+    el.textContent = user[r][c]===-1 ? '' : SYM[user[r][c]];
+  }
+}
+function buildPicker(){
+  var p=document.getElementById('picker'); p.innerHTML='';
+  SYM.forEach(function(s,i){
+    var b=document.createElement('button'); b.className='pick'; b.textContent=s;
+    b.onclick=function(){ fill(i); }; p.appendChild(b);
+  });
+  var e=document.createElement('button'); e.className='pick erase'; e.textContent='🧽';
+  e.onclick=function(){ fill(-1); }; p.appendChild(e);
+}
+function selectCell(r,c){
+  if(finished) return;
+  if(given[r][c]){ setMsg('灰色格子是題目給的，不能改喔'); return; }
+  selCell=[r,c]; render(); setMsg('選一個水果放進去');
+}
+function fill(v){
+  if(finished) return;
+  if(!selCell){ setMsg('👆 先點一個空格'); return; }
+  user[selCell[0]][selCell[1]]=v; render();
+  if(isFull()) checkAll(); else setMsg(v===-1?'擦掉了':'很好！繼續下一格');
+}
+function isFull(){ return user.every(function(r){return r.every(function(v){return v!==-1;});}); }
+function checkAll(){
+  var marks={}, wrong=0, empty=0;
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++){
+    if(given[r][c]) continue;
+    if(user[r][c]===-1){ empty++; continue; }
+    if(user[r][c]===sol[r][c]) marks[r+','+c]='right'; else { marks[r+','+c]='wrong'; wrong++; }
+  }
+  selCell=null; render(marks);
+  if(!wrong && !empty){
+    finished=true; doneCount++; document.getElementById('done-count').textContent=doneCount;
+    setMsg('🎉 全部答對！好厲害！');
+  } else if(wrong){
+    setMsg('有 '+wrong+' 格不對（紅色），看看那一排有沒有重複？');
+  } else {
+    setMsg('目前都對！還有 '+empty+' 格空著');
+  }
+}
+function setMsg(t){ document.getElementById('msg').textContent=t; }
+
+window.onresize=function(){ if(cellEls.length) applyLayout(); };
+buildPicker(); newGame();
+</script>
+</body>
+</html>
