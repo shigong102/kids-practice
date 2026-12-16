@@ -14,9 +14,17 @@
         .tab.exam { background: #6c5ce7; color: white; }
         .tab.exam.active { background: #4834d4; }
 
-        .sub-menu { display: flex; gap: 10px; margin-top: 10px; }
+        .sub-menu { display: flex; gap: 10px; margin-top: 10px; justify-content: center; }
         .sub-btn { padding: 5px 12px; border-radius: 15px; border: 1px solid var(--primary); background: white; font-size: 13px; cursor: pointer; }
         .sub-btn.active { background: var(--primary); color: white; }
+
+        /* 乘法表多選（2~9，可交叉複選） */
+        .mul-wrap { width: 95%; max-width: 760px; margin: 0 auto; }
+        .mul-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .mul-tog { min-width: 44px; padding: 8px 0; font-size: 16px; font-weight: bold; }
+        .mul-hint { font-size: 12px; color: #888; text-align: center; margin-top: 6px; }
+        .mul-quick { text-align: center; margin-top: 6px; }
+        .mul-quick button { border: none; background: none; color: var(--primary); font-size: 13px; cursor: pointer; text-decoration: underline; margin: 0 6px; }
 
         .exam-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 16px; }
         .exam-row:last-of-type { border-bottom: none; }
@@ -207,7 +215,33 @@
 
 <script>
     let mode = 'multi', subMode = '2dig', questions = [], activeIdx = -1;
+    let mulTables = new Set([2, 3, 4, 5, 6, 7, 8, 9]);   // 乘法要背哪幾表（預設全部＝完整九九乘法）
     const kbd = document.getElementById('floating-kbd');
+
+    // 乘法表多選選單（2~9）：選到的表才會出題，每表都考 ×1~×9。
+    function renderMulMenu() {
+        const c = document.getElementById('sub-menu-container');
+        c.innerHTML =
+            '<div class="mul-wrap">' +
+            '<div class="mul-pick" id="mul-pick"></div>' +
+            '<div class="mul-quick"><button onclick="setMulAll(true)">全選</button><button onclick="setMulAll(false)">只留一個</button></div>' +
+            '<div class="mul-hint">選要背的乘法表（可多選、可交叉，例如只選 6 和 8）；每一表都會考 ×1～×9</div>' +
+            '</div>';
+        const pick = document.getElementById('mul-pick');
+        pick.innerHTML = [2, 3, 4, 5, 6, 7, 8, 9].map(n =>
+            `<button class="sub-btn mul-tog ${mulTables.has(n) ? 'active' : ''}" onclick="toggleMulTable(${n}, this)">${n}</button>`).join('');
+    }
+    function toggleMulTable(n, el) {
+        if (mulTables.has(n)) {
+            if (mulTables.size <= 1) return;   // 至少留一個
+            mulTables.delete(n); el.classList.remove('active');
+        } else { mulTables.add(n); el.classList.add('active'); }
+        renderQuiz();
+    }
+    function setMulAll(all) {
+        mulTables = all ? new Set([2, 3, 4, 5, 6, 7, 8, 9]) : new Set([2]);
+        renderMulMenu(); renderQuiz();
+    }
 
     const EXAM_TYPES = ['multi','add','sub','split','comp','reverse','compare'];
     let examConfig = { multi: 0, add: 0, sub: 0, split: 0, comp: 0, reverse: 0, compare: 0 };
@@ -272,6 +306,10 @@
                     <button class="sub-btn" onclick="setSubMode('3dig', this)">三位數</button>
                 </div>`;
             subMode = '2dig';
+        }
+
+        if (mode === 'multi') {
+            renderMulMenu();
         }
 
         if (mode === 'exam') {
@@ -525,8 +563,11 @@
 
         let n1, n2, txt, ans, displayType = 'input', skill;
         if (type === 'multi') {
-            n1=r(2,9); n2=r(2,9); txt=`${n1} × ${n2}`; ans=n1*n2;
-            skill = 'multi:' + Math.min(n1,n2) + 'x' + Math.max(n1,n2);
+            const tabs = Array.from(mulTables);
+            n1 = tabs[r(0, tabs.length - 1)];   // 第一個數＝被選中的乘法表
+            n2 = r(1, 9);                        // 每表都考 ×1～×9
+            txt=`${n1} × ${n2}`; ans=n1*n2;
+            skill = 'multi:' + n1 + 'x' + n2;    // 不正規化：6×8(六的乘法)與8×6(八的乘法)是不同口訣，分開記
         } else if (type === 'add') {
             let range = (subMode === '3dig' ? [100, 899] : [10, 89]);
             n1=r(range[0], range[1]); n2=r(1,9); txt=`${n1} + ${n2}`; ans=n1+n2;
@@ -817,6 +858,7 @@
 
     initExamConfigUI();
     refreshKidBar();
+    renderMulMenu();                 // 預設就在乘法分頁，先把乘法表選單畫出來
     if (!curKid()) openKidModal();   // 第一次進來先問是誰在練習
     renderQuiz();
 </script>
