@@ -82,6 +82,34 @@
         .animal-face { font-size: 40px; text-align: center; margin: 5px 0; }
         .back-link { align-self: flex-start; margin: 10px 0 0 12px; }
         .back-link a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 14px; }
+
+        /* 誰在練習 + 記錄入口列 */
+        .kid-bar { width: 95%; max-width: 760px; display: flex; align-items: center; gap: 8px; margin: 8px 0 0; box-sizing: border-box; padding: 0 2px; }
+        .kid-bar .who { font-weight: bold; color: #333; font-size: 15px; }
+        .kid-bar .who b { color: var(--primary); }
+        .kid-bar button { border: 1px solid var(--primary); background: #fff; color: var(--primary); border-radius: 15px; padding: 6px 12px; font-size: 13px; font-weight: bold; cursor: pointer; }
+        .kid-bar .spacer { flex: 1; }
+
+        /* 記錄面板 */
+        #stats-screen h2 { margin: 0 0 6px; }
+        .stat-top { display: flex; gap: 10px; margin: 10px 0 4px; }
+        .stat-box { flex: 1; background: #f1f8e9; border-radius: 12px; padding: 12px; text-align: center; }
+        .stat-box .n { font-size: 28px; font-weight: bold; color: var(--primary); }
+        .stat-box .l { font-size: 13px; color: #666; }
+        .weak-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 2px; border-bottom: 1px solid #eee; font-size: 16px; }
+        .weak-item .lab { font-weight: bold; color: #333; }
+        .weak-item .cnt { color: var(--danger); font-weight: bold; font-size: 14px; }
+        .weak-empty { text-align: center; color: var(--primary); font-weight: bold; padding: 20px 0; }
+        .btn-ghost { width: 100%; padding: 12px; background: #fff; color: #888; border: 1px solid #ddd; border-radius: 12px; font-size: 15px; cursor: pointer; margin-top: 10px; }
+
+        /* 選擇是誰在練習（遮罩） */
+        #kid-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 2000; align-items: center; justify-content: center; }
+        #kid-modal.show { display: flex; }
+        .kid-card { background: #fff; border-radius: 20px; padding: 24px; width: 86%; max-width: 340px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .kid-card h2 { margin: 0 0 16px; color: #333; }
+        .kid-pick { display: flex; gap: 14px; }
+        .kid-pick button { flex: 1; padding: 22px 8px; border: 2px solid var(--primary); background: #fff; border-radius: 16px; font-size: 22px; font-weight: bold; color: var(--primary); cursor: pointer; }
+        .kid-pick button .emo { display: block; font-size: 40px; margin-bottom: 6px; }
     </style>
 
 <link rel="manifest" href="manifest.json">
@@ -96,6 +124,13 @@
 <body>
 
 <div class="back-link"><a href="index.html">← 回首頁</a></div>
+
+<div class="kid-bar">
+    <span class="who">目前：<b id="kid-name">—</b> 在練習</span>
+    <button onclick="openKidModal()">切換</button>
+    <span class="spacer"></span>
+    <button onclick="showStats()">📊 我的記錄</button>
+</div>
 
 <div class="tabs">
     <button class="tab active" onclick="changeMode('multi', this)">乘法</button>
@@ -140,6 +175,26 @@
         <div id="review-list"></div>
     </div>
     <button class="btn-full" onclick="backToMenu()">回主選單</button>
+</div>
+
+<div class="container" id="stats-screen" style="display:none;">
+    <h2>📊 <span id="stats-kid"></span>的練習記錄</h2>
+    <p style="color:#888; font-size:13px; margin:0;">記錄存在這台裝置裡。答錯的題型下次會比較常出現，多練幾次答對就會慢慢變少。</p>
+    <div class="stat-top">
+        <div class="stat-box"><div class="n" id="stat-total">0</div><div class="l">總共做過</div></div>
+        <div class="stat-box"><div class="n" id="stat-acc">0%</div><div class="l">正確率</div></div>
+    </div>
+    <h3 style="border-left: 5px solid var(--danger); padding-left: 10px;">最需要加強</h3>
+    <div id="weak-list"></div>
+    <button class="btn-full" onclick="backToMenu()">回去練習</button>
+    <button class="btn-ghost" onclick="clearStats()">清除這個人的記錄</button>
+</div>
+
+<div id="kid-modal">
+    <div class="kid-card">
+        <h2>是誰要練習呢？</h2>
+        <div class="kid-pick" id="kid-pick"></div>
+    </div>
 </div>
 
 <div id="floating-kbd">
@@ -189,7 +244,7 @@
     function buildExamQuestions() {
         let qs = [];
         EXAM_TYPES.forEach(type => {
-            for (let i = 0; i < examConfig[type]; i++) qs.push(generateQ(type));
+            for (let i = 0; i < examConfig[type]; i++) qs.push(generateAdaptiveQ(type));
         });
         // 洗牌，避免題型固定按區塊出現，小孩能提前猜到下一題類型
         for (let i = qs.length - 1; i > 0; i--) {
@@ -205,6 +260,7 @@
         el.classList.add('active');
         kbd.style.display = 'none';
         document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('stats-screen').style.display = 'none';
 
         const subContainer = document.getElementById('sub-menu-container');
         subContainer.innerHTML = "";
@@ -236,6 +292,7 @@
     // 而且不會拋出任何 JS 例外（console 完全沒有錯誤訊息），所以不能用例外處理去補救，只能避免重載。
     function backToMenu() {
         document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('stats-screen').style.display = 'none';
         changeMode('multi', document.querySelector('.tab'));
     }
 
@@ -323,7 +380,7 @@
             ans = countA;
         }
 
-        return { q: text, a: ans, user: "", type: 'input', long: true };
+        return { q: text, a: ans, user: "", type: 'input', long: true, skill: 'reverse:' + (giveA ? 'trap' : 'direct') };
     }
 
     // ---- 「比一比」左右選擇題 ----
@@ -387,7 +444,7 @@
 
         const text = `${describePerson(nameA, valA, cat, item)}，${describePerson(nameB, valB, cat, item)}，請問誰比較${word}？`;
 
-        return { q: text, a: correctName, user: "", type: 'choice', long: true, left: nameA, right: nameB };
+        return { q: text, a: correctName, user: "", type: 'choice', long: true, left: nameA, right: nameB, skill: 'compare:' + cat.type };
     }
 
     // ---- 「分與合」樹狀圖（小一：10以內的分與合）----
@@ -428,7 +485,8 @@
 
         return {
             type: 'input', qType: 'split', q: `${sA} + ${sB} = ${sT}`, a: ans, user: '',
-            total: total, partA: pA, partB: pB, mode: mode, orientation: orientation, blankNode: blankNode
+            total: total, partA: pA, partB: pB, mode: mode, orientation: orientation, blankNode: blankNode,
+            skill: 'split:' + mode
         };
     }
 
@@ -465,21 +523,25 @@
         if (type === 'compare') return generateCompareQ();
         if (type === 'split') return generateSplitQ();
 
-        let n1, n2, txt, ans, displayType = 'input';
+        let n1, n2, txt, ans, displayType = 'input', skill;
         if (type === 'multi') {
             n1=r(2,9); n2=r(2,9); txt=`${n1} × ${n2}`; ans=n1*n2;
+            skill = 'multi:' + Math.min(n1,n2) + 'x' + Math.max(n1,n2);
         } else if (type === 'add') {
             let range = (subMode === '3dig' ? [100, 899] : [10, 89]);
             n1=r(range[0], range[1]); n2=r(1,9); txt=`${n1} + ${n2}`; ans=n1+n2;
+            skill = 'add:' + subMode + ':' + (((n1 % 10) + n2 >= 10) ? 'carry' : 'nocarry');
         } else if (type === 'sub') {
             let range = (subMode === '3dig' ? [100, 999] : [10, 99]);
             n1=r(range[0], range[1]); n2=r(1,9); txt=`${n1} - ${n2}`; ans=n1-n2;
+            skill = 'sub:' + subMode + ':' + (((n1 % 10) < n2) ? 'borrow' : 'noborrow');
         } else if (type === 'comp') {
             n1=r(0,99); n2=r(0,99); let s=['>','<','='][r(0,2)]; txt=`${n1} ${s} ${n2}`;
             if(s==='>') ans=(n1>n2?"O":"X"); else if(s==='<') ans=(n1<n2?"O":"X"); else ans=(n1===n2?"O":"X");
             displayType = 'ox';
+            skill = 'comp:' + s;
         }
-        return { q: txt, a: ans, user: "", type: displayType };
+        return { q: txt, a: ans, user: "", type: displayType, skill: skill };
     }
 
     function renderQuiz() {
@@ -490,7 +552,7 @@
         if (mode === 'exam') {
             questions = buildExamQuestions();
         } else {
-            for (let i = 0; i < 10; i++) questions.push(generateQ(mode));
+            for (let i = 0; i < 10; i++) questions.push(generateAdaptiveQ(mode));
         }
 
         questions.forEach((q, i) => {
@@ -597,6 +659,7 @@
         questions.forEach((q, i) => {
             const isRight = (String(q.user) === String(q.a));
             if (isRight) correctCount++;
+            recordResult(q.skill, isRight);
 
             const div = document.createElement('div');
             div.className = 'review-item';
@@ -632,6 +695,119 @@
         window.scrollTo(0,0);
     }
 
+    // ================= 練習記錄 + 智慧出題（存這台裝置的瀏覽器 localStorage）=================
+    // 記的不是「第幾題」（題目是現場亂數生成、沒有固定題庫），而是「技能點」skill：
+    //   乘法 multi:6x8（6×8 跟 8×6 視為同一個）、加法 add:2dig:carry（進位）、減法 sub:2dig:borrow（借位）、
+    //   比大小 comp:>、陷阱題 reverse:trap、比一比 compare:age、分與合 split:part …
+    // 每個技能點用 Leitner 錯題盒：box 1(最常出現)~5(最少)；答錯→box=1，答對→box+1。
+    // 出題時約 40% 機率鎖定「box≤2 的弱點」再生一題（用現有產生器重抽到對應 skill），其餘 60% 隨機。
+    const KIDS = { bro: '哥哥', sis: '妹妹' };      // 以後要改稱呼或加人，改這裡即可
+    const STATS_KEY = 'kids_quiz_stats_v1';
+    const KID_KEY = 'kids_quiz_current';
+    const WEAK_BOX = 2;        // box ≤ 這個值算「弱點」
+    const WEAK_RATE = 0.4;     // 出題鎖定弱點的機率
+
+    function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch (e) { return {}; } }
+    function saveStats(all) { try { localStorage.setItem(STATS_KEY, JSON.stringify(all)); } catch (e) {} }
+    function curKid() { return localStorage.getItem(KID_KEY) || ''; }
+    function statsFor() { const all = loadStats(); return all[curKid()] || {}; }
+
+    function recordResult(skill, right) {
+        if (!skill || !curKid()) return;
+        const all = loadStats(); const kid = curKid();
+        all[kid] = all[kid] || {};
+        const e = all[kid][skill] || { box: 3, wrong: 0, right: 0, seen: 0, lastWrong: 0 };
+        e.seen++;
+        if (right) { e.right++; e.box = Math.min(5, (e.box || 3) + 1); }
+        else { e.wrong++; e.box = 1; e.lastWrong = Date.now(); }
+        all[kid][skill] = e; saveStats(all);
+    }
+
+    function weakPool(type) {
+        const s = statsFor(), pre = type + ':', out = [];
+        for (const k in s) {
+            if (k.indexOf(pre) !== 0) continue;
+            const e = s[k], box = e.box || 3;
+            if (box <= WEAK_BOX) out.push({ key: k, w: (3 - box) + (e.wrong > e.right ? 1 : 0) + 1 });
+        }
+        return out;
+    }
+    function weightedPick(arr) {
+        let tot = arr.reduce((a, b) => a + b.w, 0), x = Math.random() * tot;
+        for (const it of arr) { x -= it.w; if (x <= 0) return it.key; }
+        return arr[arr.length - 1].key;
+    }
+    // 智慧出題：有弱點且中 40% 機率就鎖定一個弱點 skill，用現有產生器重抽到對應那一題；抽不到就退回隨機。
+    function generateAdaptiveQ(type) {
+        const pool = weakPool(type);
+        if (pool.length && Math.random() < WEAK_RATE) {
+            const target = weightedPick(pool);
+            for (let t = 0; t < 60; t++) { const q = generateQ(type); if (q.skill === target) return q; }
+        }
+        return generateQ(type);
+    }
+
+    // ---- 誰在練習 ----
+    function refreshKidBar() {
+        const k = curKid();
+        document.getElementById('kid-name').innerText = k ? KIDS[k] : '—';
+    }
+    function openKidModal() {
+        const pick = document.getElementById('kid-pick');
+        pick.innerHTML = Object.keys(KIDS).map(k =>
+            `<button onclick="chooseKid('${k}')"><span class="emo">${k === 'bro' ? '👦' : '👧'}</span>${KIDS[k]}</button>`).join('');
+        document.getElementById('kid-modal').classList.add('show');
+    }
+    function chooseKid(k) {
+        localStorage.setItem(KID_KEY, k);
+        document.getElementById('kid-modal').classList.remove('show');
+        refreshKidBar();
+    }
+
+    // ---- 記錄面板 ----
+    function skillLabel(k) {
+        const p = k.split(':');
+        if (p[0] === 'multi') return p[1].replace('x', ' × ') + '（乘法）';
+        if (p[0] === 'add') return '加法 ' + (p[1] === '3dig' ? '三位數' : '二位數') + (p[2] === 'carry' ? '·進位' : '·不進位');
+        if (p[0] === 'sub') return '減法 ' + (p[1] === '3dig' ? '三位數' : '二位數') + (p[2] === 'borrow' ? '·借位' : '·不借位');
+        if (p[0] === 'comp') return '比大小 ' + p[1];
+        if (p[0] === 'reverse') return '陷阱題' + (p[1] === 'trap' ? '·反向思考' : '·順向');
+        if (p[0] === 'compare') return '比一比·' + ({ count: '數量', height: '身高', weight: '體重', age: '年紀' }[p[1]] || p[1]);
+        if (p[0] === 'split') return '分與合·' + (p[1] === 'sum' ? '找總數(合)' : '找部分(分)');
+        return k;
+    }
+    function showStats() {
+        if (!curKid()) { openKidModal(); return; }
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('exam-config').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('stats-screen').style.display = 'block';
+        document.getElementById('stats-kid').innerText = KIDS[curKid()];
+
+        const s = statsFor(); let tw = 0, ts = 0; const rows = [];
+        for (const k in s) { const e = s[k]; tw += e.wrong; ts += e.seen; rows.push({ k, e }); }
+        document.getElementById('stat-total').innerText = ts;
+        document.getElementById('stat-acc').innerText = (ts ? Math.round((ts - tw) / ts * 100) : 0) + '%';
+
+        // 弱點優先：box 小的在前，其次答錯多的在前
+        rows.sort((a, b) => (a.e.box - b.e.box) || (b.e.wrong - a.e.wrong));
+        const weak = rows.filter(x => (x.e.box || 3) <= WEAK_BOX).slice(0, 15);
+        const list = document.getElementById('weak-list');
+        if (!weak.length) {
+            list.innerHTML = `<div class="weak-empty">${ts ? '太棒了！目前沒有需要特別加強的 🎉' : '還沒有記錄，先做幾題看看吧！'}</div>`;
+        } else {
+            list.innerHTML = weak.map(x =>
+                `<div class="weak-item"><span class="lab">${skillLabel(x.k)}</span><span class="cnt">答錯 ${x.e.wrong} / 做過 ${x.e.seen} 次</span></div>`).join('');
+        }
+        window.scrollTo(0, 0);
+    }
+    function clearStats() {
+        if (!curKid()) return;
+        if (!confirm('確定要清除「' + KIDS[curKid()] + '」的所有練習記錄嗎？清掉就回不來囉。')) return;
+        const all = loadStats(); delete all[curKid()]; saveStats(all);
+        showStats();
+    }
+
     function r(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
     document.addEventListener('click', () => {
         kbd.style.display = 'none';
@@ -640,6 +816,8 @@
     kbd.addEventListener('click', (e) => e.stopPropagation());
 
     initExamConfigUI();
+    refreshKidBar();
+    if (!curKid()) openKidModal();   // 第一次進來先問是誰在練習
     renderQuiz();
 </script>
 

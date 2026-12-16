@@ -1,4 +1,4 @@
-const CACHE = 'kids-20261128222326';
+const CACHE = 'kids-20261216160945';
 const ASSETS = ["./", "index.html", "math.html", "oddeven.html", "color.html", "clock.html", "race.html", "snake.html", "robot.html", "sudoku.html", "balance.html", "pattern.html", "manifest.json", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
