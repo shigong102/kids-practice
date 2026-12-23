@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🔍 數字獵人</title>
+<style>
+  *{-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#fef3c7,#dbeafe);min-height:100vh;color:#334155;}
+  .container{max-width:640px;margin:0 auto;padding:12px;box-sizing:border-box;}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+  .back{color:#0369a1;text-decoration:none;font-weight:bold;}
+  h1{font-size:22px;margin:2px 0 8px;text-align:center;}
+  .card{background:#fff;border-radius:18px;padding:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);box-sizing:border-box;margin-bottom:10px;}
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;font-size:15px;}
+  .settings label{display:flex;flex-direction:column;gap:4px;font-weight:bold;}
+  select,input{font-size:16px;padding:6px 8px;border-radius:10px;border:2px solid #fcd34d;background:#fff;font-family:inherit;}
+  #custom-wrap{display:none;}
+  .gear{border:none;background:#f1f5f9;border-radius:10px;padding:6px 10px;font-size:15px;cursor:pointer;font-family:inherit;}
+  #target-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  #target{font-size:34px;font-weight:bold;letter-spacing:6px;color:#b45309;background:#fef3c7;border-radius:12px;padding:2px 14px;}
+  #progress{font-size:18px;font-weight:bold;}
+  #stars{font-size:18px;letter-spacing:1px;min-height:24px;text-align:center;margin-top:4px;}
+  #board-wrap{width:100%;}
+  #board{display:grid;gap:2px;margin:0 auto;justify-content:center;touch-action:manipulation;}
+  .cell{background:#f8fafc;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#334155;user-select:none;-webkit-user-select:none;cursor:pointer;line-height:1;}
+  .cell.start{background:#fde047;box-shadow:0 0 0 3px #eab308 inset;}
+  .cell.bad{background:#fca5a5;animation:shake .35s;}
+  .cell.hint{animation:pulse .5s 3;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25);background:#fde68a}}
+  #msg{min-height:28px;text-align:center;font-size:18px;font-weight:bold;margin:10px 0 6px;}
+  .act-row{display:flex;gap:8px;}
+  .act{border:none;border-radius:12px;font-size:17px;padding:11px 6px;flex:1;cursor:pointer;color:#fff;font-weight:bold;touch-action:manipulation;font-family:inherit;}
+  .hintbtn{background:#0ea5e9;} .new{background:#8b5cf6;}
+  .how{font-size:13px;color:#64748b;text-align:center;margin-top:6px;}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+<div class="container">
+  <div class="top-bar">
+    <a class="back" href="index.html">← 回首頁</a>
+    <button class="gear" onclick="toggleSettings()">⚙️ 設定</button>
+  </div>
+  <h1>🔍 數字獵人</h1>
+
+  <div class="card" id="settings-card" style="display:none">
+    <div class="settings">
+      <label>數字幾位數
+        <select id="len-sel"><option value="3">3 位數</option><option value="4" selected>4 位數</option><option value="5">5 位數</option></select>
+      </label>
+      <label>要找幾組
+        <select id="count-sel"><option value="5">5 組</option><option value="8">8 組</option><option value="10" selected>10 組</option></select>
+      </label>
+      <label>可以怎麼找
+        <select id="dir-sel">
+          <option value="2" selected>→ 橫的、↓ 直的</option>
+          <option value="4">還有倒著的 ← ↑</option>
+        </select>
+      </label>
+      <label>題目
+        <select id="mode-sel" onchange="document.getElementById('custom-wrap').style.display=this.value==='custom'?'flex':'none'">
+          <option value="random" selected>隨機出題</option>
+          <option value="custom">爸媽自己出</option>
+        </select>
+      </label>
+      <label id="custom-wrap" style="grid-column:1/3">要找的數字（3～5 位）
+        <input id="custom-in" inputmode="numeric" maxlength="5" placeholder="例如 9527">
+      </label>
+    </div>
+    <div class="act-row" style="margin-top:10px"><button class="act new" onclick="applySettings()">✔ 用這個設定出題</button></div>
+  </div>
+
+  <div class="card">
+    <div id="target-bar">
+      <div>找出 <span id="target"></span></div>
+      <div id="progress"></div>
+    </div>
+    <div id="stars"></div>
+  </div>
+
+  <div class="card">
+    <div id="board-wrap"><div id="board"></div></div>
+    <div id="msg">點第一個數字，再點最後一個數字</div>
+    <div class="act-row">
+      <button class="act hintbtn" onclick="hint()">💡 提示</button>
+      <button class="act new" onclick="newGame()">🔄 換題目</button>
+    </div>
+    <div class="how">可以找：<span id="dir-text"></span>　⏱ <span id="timer">0</span> 秒</div>
+  </div>
+</div>
+
+<script>
+var SIZE=10;
+var DIRS={R:[1,0],D:[0,1],L:[-1,0],U:[0,-1]};
+var COLORS=['#86efac','#93c5fd','#f9a8d4','#fdba74','#c4b5fd','#67e8f9','#fcd34d','#a5b4fc','#fda4af','#bef264'];
+var cfg={len:4,count:10,dirs:['R','D'],custom:null};
+var grid=[], occs=[], found={}, cellColor={}, startCell=null, cellEls=[], t0=0, timerId=null, done=false;
+
+function ri(n){ return Math.floor(Math.random()*n); }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){var j=ri(i+1);var t=a[i];a[i]=a[j];a[j]=t;} return a; }
+function keyOf(cells){ return cells.map(function(c){return c[0]+','+c[1];}).sort().join('|'); }
+function cellsAt(x,y,d,L){
+  var o=[]; for(var k=0;k<L;k++){ var cx=x+DIRS[d][0]*k, cy=y+DIRS[d][1]*k;
+    if(cx<0||cy<0||cx>=SIZE||cy>=SIZE) return null; o.push([cx,cy]); }
+  return o;
+}
+// 找出盤面上「所有」符合的位置（同一組格子正著讀倒著讀算同一組）
+function findAll(g,t,dirs){
+  var res={}, L=t.length;
+  for(var y=0;y<SIZE;y++) for(var x=0;x<SIZE;x++) dirs.forEach(function(d){
+    var cs=cellsAt(x,y,d,L); if(!cs) return;
+    for(var k=0;k<L;k++) if(g[cs[k][1]][cs[k][0]]!==t[k]) return;
+    res[keyOf(cs)]=cs;
+  });
+  return res;
+}
+// 出題：先放好 N 組（互不重疊），其他格子亂數，再把「意外多出來」的組合打掉，最後確認剛好 N 組
+function generate(t,N,dirs){
+  var L=t.length;
+  for(var attempt=0;attempt<500;attempt++){
+    var g=[], used={}, placed=[], ok=true;
+    for(var y=0;y<SIZE;y++){ g.push([]); for(var x=0;x<SIZE;x++) g[y].push(-1); }
+    for(var n=0;n<N && ok;n++){
+      var put=false;
+      for(var tr=0;tr<300 && !put;tr++){
+        var d=dirs[ri(dirs.length)], cs=cellsAt(ri(SIZE),ri(SIZE),d,L);
+        if(!cs || cs.some(function(c){return used[c[0]+','+c[1]];})) continue;
+        cs.forEach(function(c,k){ g[c[1]][c[0]]=t[k]; used[c[0]+','+c[1]]=1; });
+        placed.push(cs); put=true;
+      }
+      if(!put) ok=false;
+    }
+    if(!ok) continue;
+    for(var y2=0;y2<SIZE;y2++) for(var x2=0;x2<SIZE;x2++) if(g[y2][x2]===-1) g[y2][x2]=ri(10);
+    var placedKeys={}; placed.forEach(function(cs){ placedKeys[keyOf(cs)]=1; });
+    var clean=false;
+    for(var fix=0;fix<300;fix++){
+      var all=findAll(g,t,dirs), extras=Object.keys(all).filter(function(k){return !placedKeys[k];});
+      if(!extras.length){ clean=true; break; }
+      var free=all[extras[0]].filter(function(c){return !used[c[0]+','+c[1]];});
+      if(!free.length) break;               // 多出來的那組全是放好的格子，打不掉，整盤重來
+      var c=free[ri(free.length)], old=g[c[1]][c[0]], nv;
+      do{ nv=ri(10); }while(nv===old);
+      g[c[1]][c[0]]=nv;
+    }
+    if(!clean) continue;
+    var final=findAll(g,t,dirs);
+    if(Object.keys(final).length!==N) continue;
+    return {grid:g, occs:placed};
+  }
+  return null;
+}
+
+function randomTarget(L){ var t=[]; for(var i=0;i<L;i++) t.push(ri(10)); if(t[0]===0) t[0]=1+ri(9); return t; }
+
+function newGame(){
+  var t = cfg.custom ? cfg.custom.slice() : randomTarget(cfg.len), G=null;
+  for(var i=0;i<20 && !G;i++){ G=generate(t,cfg.count,cfg.dirs); if(!G && !cfg.custom) t=randomTarget(cfg.len); }
+  if(!G){ setMsg('這個數字很難藏 '+cfg.count+' 組，換一個試試看'); return; }
+  grid=G.grid; occs=G.occs; window.curTarget=t;
+  found={}; cellColor={}; startCell=null; done=false;
+  document.getElementById('target').textContent=t.join('');
+  document.getElementById('dir-text').textContent = cfg.dirs.length===2 ? '→ 橫的、↓ 直的' : '→ ↓ ← ↑ 四個方向';
+  buildBoard(); updateProgress(); setMsg('點第一個數字，再點最後一個數字');
+  t0=Date.now(); if(timerId) clearInterval(timerId);
+  timerId=setInterval(function(){ if(!done) document.getElementById('timer').textContent=Math.floor((Date.now()-t0)/1000); },500);
+}
+
+function computeCellPx(){
+  var w=document.getElementById('board-wrap').clientWidth;
+  return Math.max(26, Math.min(54, Math.floor((w-(SIZE-1)*2)/SIZE)));
+}
+function buildBoard(){
+  var b=document.getElementById('board'); b.innerHTML=''; cellEls=[];
+  for(var y=0;y<SIZE;y++){ cellEls.push([]); for(var x=0;x<SIZE;x++){
+    var c=document.createElement('div'); c.className='cell';
+    c.onclick=(function(xx,yy){return function(){ tap(xx,yy); };})(x,y);
+    b.appendChild(c); cellEls[y].push(c);
+  }}
+  applyLayout(); render();
+}
+function applyLayout(){
+  var px=computeCellPx(), b=document.getElementById('board');
+  b.style.gridTemplateColumns='repeat('+SIZE+','+px+'px)';
+  cellEls.forEach(function(row){ row.forEach(function(c){ c.style.width=px+'px'; c.style.height=px+'px'; c.style.fontSize=Math.floor(px*0.58)+'px'; }); });
+}
+function render(){
+  for(var y=0;y<SIZE;y++) for(var x=0;x<SIZE;x++){
+    var c=cellEls[y][x], k=x+','+y;
+    c.textContent=grid[y][x];
+    c.className='cell'+(startCell&&startCell[0]===x&&startCell[1]===y?' start':'');
+    c.style.background = cellColor[k] || '';
+    if(startCell&&startCell[0]===x&&startCell[1]===y) c.style.background='';
+  }
+}
+function updateProgress(){
+  var n=Object.keys(found).length;
+  document.getElementById('progress').textContent='已找到 '+n+' / '+cfg.count;
+  var s=''; for(var i=0;i<cfg.count;i++) s+= i<n ? '⭐' : '☆';
+  document.getElementById('stars').textContent=s;
+}
+function setMsg(t){ document.getElementById('msg').textContent=t; }
+
+function tap(x,y){
+  if(done) return;
+  if(!startCell){ startCell=[x,y]; render(); setMsg('好！再點最後一個數字'); return; }
+  var s=startCell; startCell=null;
+  if(s[0]===x && s[1]===y){ render(); setMsg('取消了，重新點第一個數字'); return; }
+  var L=window.curTarget.length, dx=x-s[0], dy=y-s[1], d=null;
+  if(dy===0 && Math.abs(dx)===L-1) d = dx>0?'R':'L';
+  else if(dx===0 && Math.abs(dy)===L-1) d = dy>0?'D':'U';
+  if(!d){ render(); flashBad([[x,y],s]); setMsg('要剛好 '+L+' 個數字，排成一直線喔'); return; }
+  var cs=cellsAt(s[0],s[1],d,L), digits=cs.map(function(c){return grid[c[1]][c[0]];});
+  if(cfg.dirs.indexOf(d)<0){ render(); flashBad(cs); setMsg(d==='L'?'這次不能倒著從右往左喔':'這次不能從下往上喔'); return; }
+  if(digits.join('')!==window.curTarget.join('')){ render(); flashBad(cs); setMsg('這裡是 '+digits.join(' ')+'，不對喔'); return; }
+  var k=keyOf(cs);
+  if(found[k]){ render(); setMsg('這組已經找過了！'); return; }
+  var col=COLORS[Object.keys(found).length%COLORS.length];
+  found[k]=1; cs.forEach(function(c){ cellColor[c[0]+','+c[1]]=col; });
+  render(); updateProgress();
+  var n=Object.keys(found).length;
+  if(n>=cfg.count){
+    done=true; var sec=Math.floor((Date.now()-t0)/1000);
+    setMsg('🎉 全部找到了！用了 '+sec+' 秒');
+  } else setMsg('👍 找到第 '+n+' 組！還有 '+(cfg.count-n)+' 組');
+}
+function flashBad(cs){
+  cs.forEach(function(c){ var el=cellEls[c[1]][c[0]]; el.classList.add('bad'); });
+  setTimeout(function(){ render(); },450);
+}
+function hint(){
+  if(done) return;
+  var left=occs.filter(function(cs){ return !found[keyOf(cs)]; });
+  if(!left.length) return;
+  var cs=left[ri(left.length)], c=cs[0], el=cellEls[c[1]][c[0]];
+  el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
+  setMsg('💡 從跳動的那個數字開始找找看');
+}
+
+function toggleSettings(){ var s=document.getElementById('settings-card'); s.style.display = s.style.display==='none'?'block':'none'; }
+function applySettings(){
+  var mode=document.getElementById('mode-sel').value, custom=null;
+  if(mode==='custom'){
+    var v=document.getElementById('custom-in').value.replace(/\D/g,'');
+    if(v.length<3||v.length>5){ alertMsg('要找的數字請輸入 3～5 位數'); return; }
+    custom=v.split('').map(Number);
+  }
+  cfg.len = custom ? custom.length : +document.getElementById('len-sel').value;
+  cfg.count=+document.getElementById('count-sel').value;
+  cfg.dirs = document.getElementById('dir-sel').value==='4' ? ['R','D','L','U'] : ['R','D'];
+  cfg.custom=custom;
+  document.getElementById('settings-card').style.display='none';
+  newGame();
+}
+function alertMsg(t){ setMsg(t); }
+
+window.onresize=function(){ if(cellEls.length) applyLayout(); };
+newGame();
+</script>
+</body>
+</html>
