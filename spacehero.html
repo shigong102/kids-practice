@@ -298,7 +298,7 @@ const ART={
  zzz(c){circ(c,0,0,36,'#fff',7);path(c,'M-13 -13 H13 L-13 14 H13','',7)},
  magnet(c){path(c,'M-34 -34 V4 Q-34 38 0 38 Q34 38 34 4 V-34 H14 V4 Q14 18 0 18 Q-14 18 -14 4 V-34Z','#ff5b6e');path(c,'M-34 -34 H-14 V-20 H-34Z M14 -34 H34 V-20 H14Z','#fff')}
 };
-const cache={};
+const cache={},FACE_IMG={};/* FACE_IMG：家庭密碼正確時放哥哥/妹妹的照片 Image，主角臉會換成照片 */
 function spr(k0){const k=(hdOn()?'H:':'')+k0;if(!cache[k]){const o=document.createElement('canvas');o.width=o.height=240;const c=o.getContext('2d');c.translate(120,120);c.scale(1.9,1.9);bake(METAL[k0]||.32,()=>ART[k0](c));cache[k]=o}return cache[k]}
 function flash(k){const id=(hdOn()?'H:':'')+k+'!';if(!cache[id]){const o=document.createElement('canvas');o.width=o.height=240;const c=o.getContext('2d');c.drawImage(spr(k),0,0);c.globalCompositeOperation='source-atop';c.fillStyle='#ffffffb8';c.fillRect(0,0,240,240);cache[id]=o}return cache[id]}
 /* r = 圖案半徑 */
@@ -352,12 +352,15 @@ function kid(c,who){const b=who==='bro',sk=b?'#ffcfa8':'#ffd9bd',top=b?'#2f3f74'
  for(const s of[-1,1]){path(c,`M${s*12} 12 L${s*30} 6 L${s*31} 14 L${s*13} 22Z`,b?top:top,3);circ(c,s*31,9,5,sk,3)}
  path(c,'M-14 9 Q0 4 14 9 L13 32 H-13Z',top,3.5);
  if(b){path(c,'M-5 8 H5 L4 31 H-4Z','#2f7de8',2);path(c,'M-13 17 H-5 M-13 24 H-5 M13 17 H5 M13 24 H5','',2)}else{path(c,'M-13 25 H13 L18 35 Q0 40 -18 35Z','#fff6ea',3);circ(c,0,17,4,'#fff',1.5);path(c,'M-3 14 L-4 8 M3 14 L4 8','',2)}
+ const ph=FACE_IMG[who];
+ if(ph){c.save();c.beginPath();c.arc(0,-16,22,0,TAU);c.closePath();c.clip();c.drawImage(ph,-23,-39,46,46);c.restore();circ(c,0,-16,22,'',3.5)}
+ else{
  if(!b)for(const s of[-1,1]){path(c,`M${s*18} -26 Q${s*40} -30 ${s*34} -2 Q${s*30} 6 ${s*26} -4 Q${s*28} -16 ${s*18} -18Z`,hair,3);circ(c,s*22,-23,4,'#ff6f9b',2.5)}
  circ(c,0,-16,22,sk,3.5);for(const s of[-1,1]){ell(c,s*8,-12,3,4.2,INK,0);circ(c,s*8-1,-13.5,1.3,'#fff',0);ell(c,s*13.5,-5,3.6,2.2,'#ff9d92',0)}
  c.beginPath();c.arc(0,-7,5,.1,Math.PI-.1);c.closePath();P(c,'#c22f52',2);
- path(c,b?'M-22.5 -14 Q-27 -41 0 -40 Q27 -41 22.5 -14 L17 -23 L12 -18 L6 -25 L0 -19 L-6 -25 L-12 -18 L-17 -23Z':'M-22.5 -13 Q-26 -41 0 -40 Q26 -41 22.5 -13 Q19 -25 8 -27 Q-10 -18 -18 -24Z',hair,3)}
+ path(c,b?'M-22.5 -14 Q-27 -41 0 -40 Q27 -41 22.5 -14 L17 -23 L12 -18 L6 -25 L0 -19 L-6 -25 L-12 -18 L-17 -23Z':'M-22.5 -13 Q-26 -41 0 -40 Q26 -41 22.5 -13 Q19 -25 8 -27 Q-10 -18 -18 -24Z',hair,3)}}
 function drawHero(c,who,wear){const M0=MET;MET=.95;if(wear.wing)part(c,'wing',...wear.wing);else path(c,'M-12 10 Q-30 26 -24 42 L-10 36 L0 43 L10 36 L24 42 Q30 26 12 10Z',who==='bro'?'#ff5b6e':'#ffd23c',3.5);MET=.1;kid(c,who);MET=.95;for(const k of['boot','chest','arm','head'])if(wear[k])part(c,k,...wear[k]);MET=M0}
-function heroImg(who,wear,z=1.9,solo){if(hdOn())z=2.9;const id='h'+(hdOn()?'H':'')+who+(solo||'')+JSON.stringify(wear)+z;if(!cache[id]){const old=Object.keys(cache).filter(k=>k[0]==='h');if(old.length>60)for(const k of old.slice(0,30))delete cache[k];const o=document.createElement('canvas');o.width=o.height=126*z;const c=o.getContext('2d');c.translate(63*z,63*z);c.scale(z,z);bake(.95,()=>solo?part(c,solo,...wear[solo]):drawHero(c,who,wear));o.hero=1;cache[id]=o}return cache[id]}
+function heroImg(who,wear,z=1.9,solo){if(hdOn())z=2.9;const id='h'+(hdOn()?'H':'')+who+(FACE_IMG[who]?'P':'')+(solo||'')+JSON.stringify(wear)+z;if(!cache[id]){const old=Object.keys(cache).filter(k=>k[0]==='h');if(old.length>60)for(const k of old.slice(0,30))delete cache[k];const o=document.createElement('canvas');o.width=o.height=126*z;const c=o.getContext('2d');c.translate(63*z,63*z);c.scale(z,z);bake(.95,()=>solo?part(c,solo,...wear[solo]):drawHero(c,who,wear));o.hero=1;cache[id]=o}return cache[id]}
 const VIEW={head:[0,-28,1.5],chest:[0,17,2],arm:[0,8,1.25],boot:[0,38,2.1],wing:[0,2,1]};
 function partRaw(el,k,s,q){el.width=el.height=200;el.style.imageRendering='';const c=el.getContext('2d'),[x,y,z]=VIEW[k];c.translate(100,100);c.scale(1.7*z,1.7*z);c.translate(-x,-y);bake(.95,()=>part(c,k,s,q))}
 function partTo(el,k,s,q){el.width=el.height=200;el.style.imageRendering='';el.getContext('2d').drawImage(partImg(k,s,q),0,0)}
@@ -1043,7 +1046,7 @@ let wq=[];function warm(){wq=Object.keys(ART).filter(k=>!cache[(hdOn()?'H:':'')+
 setInterval(()=>{if(run||!wq.length||window.__test)return;const t=performance.now();while(wq.length&&performance.now()-t<14)spr(wq.shift())},40);warm();
 /* 選角頭像：預設畫卡通版；家庭密碼正確時，後台才會送照片來換上 */
 function drawFaces(photos){for(const c of document.querySelectorAll('.face')){const x=c.getContext('2d'),w=c.dataset.f;x.setTransform(1,0,0,1,0,0);x.fillStyle=w==='bro'?'#7fdcff':'#ffb3cf';x.fillRect(0,0,124,124);const p=photos&&photos[w];if(typeof p==='string'&&p.startsWith('data:image/')){const im=new Image();im.onload=()=>x.drawImage(im,0,0,124,124);im.src=p}else{x.translate(62,104);x.scale(2.3,2.3);kid(x,w)}}}
-drawFaces();FLY.faces().then(f=>f&&drawFaces(f)).catch(()=>{});
+drawFaces();FLY.faces().then(f=>{if(!f)return;drawFaces(f);for(const w of['bro','sis']){const p=f[w];if(typeof p==='string'&&p.startsWith('data:image/')){const im=new Image();im.onload=()=>{FACE_IMG[w]=im;for(const k of Object.keys(cache))if(k[0]==='h')delete cache[k]};im.src=p}}}).catch(()=>{});
 goHome();
 let prev=0;function loop(n){const dt=Math.min(.034,(n-prev)/1000||.016);prev=n;T+=dt;if(run&&G)step(dt);if($('gear').hidden)draw();else baseDraw(dt);requestAnimationFrame(loop)}
 if(!window.__test)requestAnimationFrame(loop);
