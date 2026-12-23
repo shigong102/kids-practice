@@ -72,7 +72,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}button:active{tra
 <section id="map" class="layer full" hidden><div class="bar"><button data-home>回家</button><div class="seg" id="modes"><button data-m="easy">輕鬆飛</button><button data-m="hard">高手飛</button></div></div><div id="worlds" style="display:contents"></div></section>
 <style>
 #baseCv{width:calc(100% + 28px);aspect-ratio:400/235;flex:none;margin:-4px -14px 0;border-block:4px solid var(--ink);display:block}
-#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:400px;flex:none}#tabs button{min-height:48px;font-size:19px;padding:2px}#tabs [aria-pressed=true]{background:var(--sun);box-shadow:0 4px 0 var(--ink)}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;width:100%;max-width:400px;flex:none}#tabs button{min-height:48px;font-size:18px;padding:2px}#tabs [aria-pressed=true]{background:var(--sun);box-shadow:0 4px 0 var(--ink)}
 #tab{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:400px;flex:none;padding-bottom:10px}
 #slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}#opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
 #slots button,#opts button{padding:3px 0;font-size:14px;border-radius:16px;line-height:1.2;border-width:3px}
@@ -91,7 +91,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}button:active{tra
 .role canvas{width:92px;height:92px;grid-row:1/3}.role.no canvas{filter:brightness(0) opacity(.45)}.role b{font-weight:400;font-size:22px;display:block;line-height:1.15}.role span{font-size:15px;line-height:1.3;display:block}.role button{min-height:46px;border-width:3px;justify-self:start;background:var(--hot);color:#fff;font-size:19px}.role.on button{background:#fff;color:var(--ink)}
 </style>
 <section id="gear" class="layer full" hidden><div class="bar"><button data-home>回家</button><b id="baseN" style="color:#fff;font-weight:400;font-size:21px"></b><span class="chip"><canvas id="scI"></canvas><span id="scN">0</span></span></div>
- <canvas id="baseCv" width="800" height="470"></canvas><div id="st"></div><div id="xpb"><div id="xp"></div></div><p id="pow"></p><div id="tabs"><button data-t="fit">組裝</button><button data-t="all">收藏</button><button data-t="role">變身</button></div><div id="tab"></div><div id="tip" hidden></div></section>
+ <canvas id="baseCv" width="800" height="470"></canvas><div id="st"></div><div id="xpb"><div id="xp"></div></div><p id="pow"></p><div id="tabs"><button data-t="fit">組裝</button><button data-t="all">收藏</button><button data-t="role">變身</button><button data-t="up">強化</button></div><div id="tab"></div><div id="tip" hidden></div></section>
 <style>
 #cards{display:flex;flex-direction:column;gap:12px;width:100%;max-width:360px}
 #cards button,.entry{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;text-align:left;padding:8px 14px 8px 8px;box-shadow:0 5px 0 #150e35}
@@ -665,14 +665,21 @@ const FORMS=[{k:'mecha',n:'巨大機甲'},{k:'dinoBig',n:'噴火恐龍'},{k:'bun
 const ez=()=>mode==="easy";/* 小怪子彈：[幾顆, 種類, 速度, 張開角度] */
 const SHOOT={sparrow:g=>[g.wave>8?2:1,'ink',140,.3],worm:g=>[g.wave>8?3:2,'ink',100,.4],locust:()=>[1,'ink',150],radish:g=>[g.wave>8?4:3,'ink',105,.4],snail:g=>[g.wave>8?5:4,'ink',80,.6],blackcat:()=>[1,'ink',150],mummy:g=>[g.wave>8?4:3,'ink',95,.45],ginger:g=>[g.wave>8?2:1,'ink',115,.3],bell:g=>[g.wave>8?5:3,'ink',95,.7],cane:()=>[2,'ink',120,.5],elf:g=>[g.wave>8?3:2,'ink',130,.25],ghost:g=>[g.wave>8?3:2,'ink',100,.4],bat:g=>[g.wave>8?2:1,'ink',130,.3],jelly:()=>[1,'ink',100],sock:g=>[g.wave>9?2:1,'ink',115,.3],fish:g=>[g.wave>7?2:1,'ink',110,.35],puffy:()=>[3,'ink',90,.5],rock:()=>[1,'ink',120],toast:()=>[0]};
 const upCost=q=>8+q*8,WHO={bro:'哥哥',sis:'妹妹'};
+/* 基礎能力永久升級：[名字,說明,上限,費用基礎,費用遞增]。用螺絲買，兩模式、每一場都有效 */
+const UP={atk:['攻擊力','基礎攻擊 +6%',8,15,10],hp:['血量','血量上限 +8%',8,15,10],def:['防禦','防禦 +5',6,15,10],crit:['暴擊','暴擊機率 +2%',5,20,10],screw:['螺絲磁鐵','撿螺絲多拿 1 顆',3,30,20]};
+const upCostOf=(k,n)=>UP[k][3]+n*UP[k][4];
 
 /* ========== 存檔：雲端＋這台裝置，兩邊合併取較好的 ========== */
-const blank=()=>({lv:{},own:{},wear:{},sc:0,best:0,found:[],boss:{},at:0});
+const blank=()=>({lv:{},lvh:{},up:{},own:{},wear:{},sc:0,best:0,found:[],boss:{},at:0});
 let D={bro:load('bro2',blank()),sis:load('sis2',blank())},who=load('who','bro'),mode=load('mode','easy'),db=null;
 const me=()=>D[who];
+/* 星星依模式分開存：輕鬆=lv、高手=lvh；解鎖共用（任一模式到過就算）。up=永久基礎能力 */
+const stars=()=>mode==='easy'?me().lv:(me().lvh||(me().lvh={})),reached=n=>(Number(me().lv[n])||0)||(Number((me().lvh||{})[n])||0);
 function merge(a,b){const n=a.at>=b.at?a:b,o={...blank(),...n,lv:{...a.lv},own:{},best:Math.max(a.best||0,b.best||0),found:[...new Set([...(a.found||[]),...(b.found||[])])]};
  o.boss={...(a.boss||{})};for(const k in b.boss||{})o.boss[k]=Math.max(o.boss[k]||0,Number(b.boss[k])||0);
  for(const k in b.lv||{})o.lv[k]=Math.max(o.lv[k]||0,b.lv[k]);
+ o.lvh={...(a.lvh||{})};for(const k in b.lvh||{})o.lvh[k]=Math.max(o.lvh[k]||0,b.lvh[k]||0);
+ o.up={...(a.up||{})};for(const k in b.up||{})o.up[k]=Math.max(o.up[k]||0,b.up[k]||0);
  for(const s in SLOTS)for(const src of[a,b])for(const t in(src.own||{})[s]||{}){(o.own[s]??={})[t]=Math.max(o.own[s][t]||0,src.own[s][t])}
  o.exp=Math.max(expOf(a),expOf(b));for(const s in o.wear)if(!o.own[s]?.[o.wear[s]])delete o.wear[s];return o}
 const busy={},again={},cloudMsg=t=>$('cloud').textContent=t;
@@ -692,7 +699,7 @@ const partStat=(s,t,q)=>{const h=SETS[t].hero?1.2:1;return{atk:(s==='arm'?8:3)*q
 /* 舊存檔沒有經驗值，用已過關的星星換算 */
 const expOf=d=>Number(d.exp??Object.values(d.lv||{}).reduce((a,v)=>a+(Number(v)||0)*1100,0))||0,lvNeed=l=>800+l*350;
 const lvInfo=d=>{let l=1,e=expOf(d);while(l<60&&e>=lvNeed(l)){e-=lvNeed(l);l++}return{l,e,n:lvNeed(l)}};
-function stats(d=me()){const w=worn(d),{l}=lvInfo(d),o={l,atk:0,def:(l-1)*.6,hp:100+(l-1)*12};for(const s in w){const p=partStat(s,...w[s]);for(const k in p)o[k]+=p[k]}o.atk=(27+(l-1)*7)*(1+o.atk/100);for(const k in o)o[k]=Math.round(o[k]);return o}
+function stats(d=me()){const w=worn(d),{l}=lvInfo(d),o={l,atk:0,def:(l-1)*.6,hp:100+(l-1)*12};for(const s in w){const p=partStat(s,...w[s]);for(const k in p)o[k]+=p[k]}o.atk=(27+(l-1)*7)*(1+o.atk/100);const U=d.up||{};o.atk*=1+.06*(U.atk||0);o.hp*=1+.08*(U.hp||0);o.def+=5*(U.def||0);for(const k in o)o[k]=Math.round(o[k]);return o}
 const power=()=>{const t=stats();return Math.round(t.atk*4+t.def*5+t.hp)};
 /* 防禦越高，受到的傷害打越多折 */
 const cut=(atk,def)=>Math.max(1,Math.round(atk*100/(100+def*1.7)*R(.92,1.08)));
@@ -700,7 +707,7 @@ const cut=(atk,def)=>Math.max(1,Math.round(atk*100/(100+def*1.7)*R(.92,1.08)));
 const BASEHP={sparrow:46,worm:58,locust:48,radish:66,snail:100,blackcat:50,mummy:96,ginger:44,bell:52,cane:56,elf:70,ghost:66,bat:58,jelly:26,sock:34,fish:36,toast:42,chili:48,puffy:54,ufo:56,cloud:70,rock:88,bot:115},BOSSHP=[1000,1200,2400];
 const baseHp=k=>{const t=POOL[0].includes(k)?0:POOL[1].includes(k)?1:2,v=[...k].reduce((a,c)=>a+c.charCodeAt(0),0)%5;return Math.round(BOSSHP[t]*(.9+v*.06)/10)*10};
 /* 節日關卡（第 16 關起）隨時可以玩，強度＝你目前打到的關卡 */
-const NORMAL=15,strength=n=>n<NORMAL?n:Math.min(n,nextLv()),isOpen=n=>n<NORMAL?n<=nextLv():n%3===0||!!me().lv[n-1];
+const NORMAL=15,strength=n=>n<NORMAL?n:Math.min(n,nextLv()),isOpen=n=>n<NORMAL?n<=nextLv():n%3===0||!!reached(n-1);
 const fullHp=(b,wave=G.wave)=>b*(G.pl+1)*Math.max(1,wave)*(mode==='easy'?1:1.6)/SHOW,num=n=>Math.max(0,Math.ceil(n)).toLocaleString('en-US');
 const FATK={sparrow:13,worm:13,locust:15,radish:16,snail:17,blackcat:16,mummy:18,ginger:13,bell:13,cane:16,elf:15,ghost:15,bat:16,jelly:11,sock:12,fish:12,cloud:13,puffy:13,chili:15,toast:20,ufo:15,rock:21,bot:18};
 const atkOf=(k,tier)=>Math.round((tier===undefined?FATK[k]||10:[18,23,28][tier])*(1+G.pl*.34)*(G.pl?1:.8)*(mode==='easy'?1.25:1.9));
@@ -721,7 +728,7 @@ function foe(k,x,y,o={}){const f=FOES[k]||{r:20,v:50,hp:10,s:10},hp=fullHp(BASEH
 function drop(k,x,y,o){G.drops.push({k,x,y,vx:R(-50,50),vy:R(-110,-40),a:0,...o})}
 /* 掉寶率：[小王, 中王, 大王]。已經拿過三顆星的關卡，回頭打用 again 那一組 */
 const DROP={first:[.025,.0375,.0625],again:[.0375,.055,.10]};
-const threeStar=()=>(Number(me().lv[G.lv])||0)>=3,dropRate=t=>(threeStar()?DROP.again:DROP.first)[t];
+const threeStar=()=>(Number(stars()[G.lv])||0)>=3,dropRate=t=>(threeStar()?DROP.again:DROP.first)[t];
 function newCap(x,y,hero){const own=me().own,ss=Object.keys(SLOTS),lack=ss.filter(s=>hero?!own[s]?.[hero]:!own[s]),slot=lack.length&&R()<(hero?.85:.75)?lack[R(lack.length)|0]:ss[R(5)|0];
  const c={};for(const k in G.gear)c[G.gear[k][0]]=(c[G.gear[k][0]]||0)+1;const fav=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
  drop('capsule',x,y,{slot,set:hero||(fav&&R()<.4?fav:['volt','ice','lava','galaxy'][R(4)|0])})}
@@ -734,7 +741,7 @@ function takeCap(o){const d=me(),own=(d.own[o.slot]??={}),old=own[o.set]||0;let 
 /* 武器花樣：著火、結冰、放電、爆炸 */
 function modHit(e,d,md){const id=md.id;if(md.burn){e.burn=2.4;e.burnD=Math.max(e.burn>0?e.burnD||0:0,d*.16*md.burn)}if(md.freeze){e.slow=Math.max(e.slow,1.1);if(e.boss)hurt(e,d*.22)}
  if((md.chain||md.boom)&&(G.mt[id]||0)<G.t){G.mt[id]=G.t+.3;if(md.chain)zap(e.x,e.y,2+md.chain,d*.7,new Set([e]));if(md.boom)boom(e.x,e.y,52,d*.75)}}
-function hurt(e,d,src,md){if(!alive(e))return;const raw=d;if(d<900){d*=G.pow;if(R()<.05+.1*bf('crit')){d*=2+.5*bf('cdmg');if(R()<.3||e.boss&&R()<.15)word('暴擊！',e.x+R(-15,15),e.y-e.r*.6,19,'#ffb02e')}}if(e.guard>0&&d<900)d*=.25;e.hp-=d;e.fl=.09;e.seen=1.2;if(e.boss&&d<900)e.dn=(e.dn||0)+d;
+function hurt(e,d,src,md){if(!alive(e))return;const raw=d;if(d<900){d*=G.pow;if(R()<.05+.1*bf('crit')+.02*((me().up||{}).crit||0)){d*=2+.5*bf('cdmg');if(R()<.3||e.boss&&R()<.15)word('暴擊！',e.x+R(-15,15),e.y-e.r*.6,19,'#ffb02e')}}if(e.guard>0&&d<900)d*=.25;e.hp-=d;e.fl=.09;e.seen=1.2;if(e.boss&&d<900)e.dn=(e.dn||0)+d;
  if(src==='star'&&G.set&&e.hp>0){const[s,n]=G.set;if(s==='ice')e.slow=Math.max(e.slow,.4);if(s==='volt'&&R()<(n>4?.22:.12))zap(e.x,e.y,n-1,8,new Set([e]))}
  if(e.hp<=0)kill(e);else if(md&&raw<900)modHit(e,raw,md)}
 function zap(x,y,n,d,hit=new Set(),md){const pts=[[x,y]];for(let i=0;i<n;i++){const e=near(x,y,hit,i?170:420);if(!e)break;hit.add(e);x=e.x;y=e.y;pts.push([x,y]);hurt(e,d,0,md)}if(pts.length>1)G.bolts.push({pts,l:.2})}
@@ -924,7 +931,7 @@ function step(dt){
  /* 掉落 */
  const pull=g.magnet>0||g.over?900:75+qual('boot')*25+bf('mag')*70;
  for(const o of g.drops){o.a+=dt;const slow=o.k==='gift'||o.k==='capsule';if(slow&&!g.over){o.y+=70*dt;o.x+=Math.sin(o.a*2)*30*dt;o.x=Math.max(30,Math.min(W-30,o.x))}else{const dx=g.x-o.x,dy=g.y-o.y,q=Math.hypot(dx,dy)||1;if(o.a>.25&&q<pull){o.vx+=(dx/q*520-o.vx)*dt*9;o.vy+=(dy/q*520-o.vy)*dt*9}else{o.vy=Math.min(95,o.vy+260*dt);o.vx*=1-dt*2}o.x+=o.vx*dt;o.y+=o.vy*dt;o.x=Math.max(12,Math.min(W-12,o.x))}
-  if(Math.hypot(o.x-g.x,o.y-g.y)<(slow?48:27)+(g.big>0?35:0)){o.dead=1;if(o.k==='gift')openGift();else if(o.k==='capsule')takeCap(o);else if(o.k==='screw'){me().sc++;g.screws++;sfx('candy')}else{sfx('candy');puff(o.x,o.y,4,['#ffd23c','#fff'],120);g.score+=2;g.xp++;g.xpPop=.2;if(g.big<=0)g.ult=Math.min(100,g.ult+3.6*(1+qual('head')*.14))}}else if(o.y>H+40)o.dead=1}
+  if(Math.hypot(o.x-g.x,o.y-g.y)<(slow?48:27)+(g.big>0?35:0)){o.dead=1;if(o.k==='gift')openGift();else if(o.k==='capsule')takeCap(o);else if(o.k==='screw'){const sb=1+((me().up||{}).screw||0);me().sc+=sb;g.screws+=sb;sfx('candy')}else{sfx('candy');puff(o.x,o.y,4,['#ffd23c','#fff'],120);g.score+=2;g.xp++;g.xpPop=.2;if(g.big<=0)g.ult=Math.min(100,g.ult+3.6*(1+qual('head')*.14))}}else if(o.y>H+40)o.dead=1}
  for(const b of g.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=1-dt*2;b.vy*=1-dt*2;b.l-=dt}
  for(const w of g.words){w.l-=dt;w.y-=38*dt}for(const b of g.bolts)b.l-=dt;for(const b of g.booms)b.l-=dt;
  for(const k of['foes','shots','bad','drops'])g[k]=g[k].filter(e=>!e.dead);for(const k of['bits','words','bolts','booms'])g[k]=g[k].filter(e=>e.l>0);
@@ -1057,11 +1064,11 @@ function hud(){const g=G,hk=Math.max(0,g.hp/g.max);g.hpS=g.hpS===undefined?hk:g.
 
 /* ========== 畫面切換 ========== */
 const PAGES=['home','map','gear','book','pick','msg'];
-const nextLv=()=>{let i=0;while(i<NORMAL-1&&me().lv[i])i++;return i};
+const nextLv=()=>{let i=0;while(i<NORMAL-1&&reached(i))i++;return i};
 function page(p){for(const k of PAGES)$(k).hidden=k!==p;$('hudbtn').hidden=$('ult').hidden=!!p}
 function goHome(){G=null;run=false;page('home');for(const b of document.querySelectorAll('.pilot'))b.setAttribute('aria-pressed',b.dataset.w===who)}
 let G0lv=0;/* 剛剛玩的關卡，回地圖時停在那裡 */
-function drawMap(){page('map');for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===mode);const nx=nextLv(),lv=me().lv;
+function drawMap(){page('map');for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===mode);const nx=nextLv(),lv=stars();
  $('worlds').innerHTML=WORLDS.map((w,i)=>`<div class="world" style="background:linear-gradient(100deg,${w.c})"><canvas></canvas><b>${w.n}${i>4?'<small style="font-size:14px">　'+(i===7?'農田':'節日')+'特別關</small>':''}</b><div class="lv">${[0,1,2].filter(j=>i*3+j<BIGS.length).map(j=>{const n=i*3+j,s=Number(lv[n])||0;return`<button data-l="${n}" ${isOpen(n)?'':'disabled'} class="${isOpen(n)&&!s?'next':''} ${s?'':'no'}"><canvas></canvas>${n+1}<span>${s?'★'.repeat(s)+'☆'.repeat(3-s):isOpen(n)?'挑戰':'鎖住'}</span></button>`}).join('')}</div></div>`).join('');
  [...document.querySelectorAll('.world>canvas')].forEach((c,i)=>artTo(c,WORLDS[i].boss));[...document.querySelectorAll('.lv canvas')].forEach((c,i)=>artTo(c,BIGS[i]));for(const b of document.querySelectorAll('.lv button'))b.onclick=()=>start(+b.dataset.l);$('worlds').children[(G0lv>=NORMAL?G0lv:nx)/3|0].scrollIntoView({block:'center'})}
 let slot='arm',tab='fit',fx=0;const BX=$('baseCv').getContext('2d');
@@ -1085,7 +1092,9 @@ function drawGear(){const top=$('gear').scrollTop,was=!$('gear').hidden;page('ge
  if(tab==='all'){box.innerHTML=`<p>拿過的裝備都會留在這裡，已收集 ${all} / ${sets.length*5} 件。點一件就能換上</p>`+sets.map(t=>{const h=has(t).length;return`<div class="set" data-t="${t}"><div><b>${SETS[t].n}</b><small>${h}/5</small></div><button ${h===5?'':'disabled'}>${h===5?'整套穿上':`還差 ${5-h} 件`}</button><div class="five">${names.map(s=>{const q=d.own[s]?.[t]||0;return`<button data-s="${s}" ${q?'':'disabled'} aria-label="${SETS[t].n}${SLOTS[s]}" aria-pressed="${!!q&&d.wear[s]===t}"><canvas></canvas><span class="pips">${q?'★'.repeat(q):'？'}</span></button>`}).join('')}</div></div>`}).join('');
   for(const e of box.querySelectorAll('.set')){const t=e.dataset.t;e.querySelector(':scope>button').onclick=()=>{wake();for(const s of names){d.wear[s]=t;pin(d,s)}d.role=null;keep();clank();SFX.up();drawGear();requestAnimationFrame(()=>$('gear').scrollTop=0)};for(const b of e.querySelectorAll('.five button')){const s=b.dataset.s;partTo(b.querySelector('canvas'),s,t,d.own[s]?.[t]||2);b.onclick=()=>{wake();d.wear[s]=t;pin(d,s);d.role=null;keep();clank();drawGear();tip(`換上${SETS[t].n}${SLOTS[s]}！`)}}}}
  if(tab==='role'){const hs=sets.filter(t=>SETS[t].hero);box.innerHTML='<p>打王有機會掉裝備。集滿一整套五件，就能變成那個角色出戰</p>'+hs.map((t,i)=>{const h=has(t),ok=h.length===5,on=rl===t;return`<div class="role ${ok?'':'no'} ${on?'on':''}" data-t="${t}"><canvas></canvas><div><b>${SETS[t].n}</b><span>${ok?ROLE[t]:`已有 ${h.length}/5，還差${names.filter(s=>!h.includes(s)).map(s=>SLOTS[s]).join('、')}`}</span></div>${ok?`<button>${on?'變回機甲':'變身！'}</button>`:`<span>打贏${Object.keys(BOSS).filter(k=>BOSS[k][2]===t&&BIGS.includes(k)).map(k=>BOSS[k][0]).slice(0,3).join('、')}會掉</span>`}</div>`}).join('');
-  for(const e of box.querySelectorAll('.role')){const t=e.dataset.t;artTo(e.querySelector('canvas'),SETS[t].hero);const b=e.querySelector('button');if(b)b.onclick=()=>{morph(rl===t?null:t);requestAnimationFrame(()=>$('gear').scrollTop=0)}}}}
+  for(const e of box.querySelectorAll('.role')){const t=e.dataset.t;artTo(e.querySelector('canvas'),SETS[t].hero);const b=e.querySelector('button');if(b)b.onclick=()=>{morph(rl===t?null:t);requestAnimationFrame(()=>$('gear').scrollTop=0)}}}
+ if(tab==='up'){const U=d.up||(d.up={});box.innerHTML='<p>用螺絲買永久能力，兩個模式、每一場都有效</p>'+Object.keys(UP).map(k=>{const[nm,ds,mx]=UP[k],lv2=U[k]||0,cost=upCostOf(k,lv2),can=lv2<mx&&d.sc>=cost;return`<div class="set" data-k="${k}"><div><b>${nm}</b> <small>${ds}</small><div class="pips" style="color:#ffb02e">${'★'.repeat(lv2)+'☆'.repeat(mx-lv2)}</div></div><button ${can?'':'disabled'}>${lv2>=mx?'已滿':`${cost}<br>螺絲`}</button></div>`}).join('');
+  for(const e of box.querySelectorAll('.set')){const k=e.dataset.k,mx=UP[k][2];e.querySelector('button').onclick=()=>{wake();const lv2=d.up[k]||0,cost=upCostOf(k,lv2);if(lv2>=mx||d.sc<cost)return;d.sc-=cost;d.up[k]=lv2+1;keep();fx=1;SFX.up();drawGear()}}}}
 /* 基地場景：大窗戶外是太空，後排站著四個角色，中間是展示台 */
 const SIL={};function sil(k){if(!SIL[k]){const o=document.createElement('canvas');o.width=o.height=240;const c=o.getContext('2d');c.drawImage(spr(k),0,0);c.globalCompositeOperation='source-atop';c.fillStyle='#131a3a';c.fillRect(0,0,240,240);SIL[k]=o}return SIL[k]}
 function baseDraw(dt){const keepX=X;X=BX;X.setTransform(2,0,0,2,0,0);const w=400,h=235;fx=Math.max(0,fx-dt*1.4);
@@ -1109,7 +1118,7 @@ const resume=()=>{$('msg').hidden=true;run=true;drag=null};
 function bank(){const d=me(),nb=G.score>d.best;if(nb)d.best=G.score;keep();return`${nb?'新紀錄！':''}${G.score} 分，Lv ${lvInfo(d).l}，撿到 ${G.screws} 顆螺絲`}
 function lose(){if(!G)return;if(!G.revived)msg({t:'機甲沒電了',p:'每關只能復活一次，復活後剩一半血量',a:'復活（半血）',fa:()=>{G.revived=true;G.hp=Math.ceil(G.max/2);G.inv=4;G.bad.length=G.zones.length=G.lasers.length=0;G.ult=100;resume()},b:'回地圖',fb:()=>{bank();G=null;drawMap()}});
  else{const l=G.lv;msg({t:'就差一點點！',p:bank()+'。這關要從第 1 波重來，裝備都有留著',loot:G.loot,gear:1,a:'再試一次',fa:()=>start(l),b:'回地圖',fb:()=>{G=null;drawMap()}})}}
-function win(){const g=G,l=g.lv,s=1+(!g.revived)+(!g.revived&&g.hp>=g.max/2);me().sc+=5+s*3;g.screws+=5+s*3;me().lv[l]=Math.max(me().lv[l]||0,s);const p=bank(),more=l<NORMAL?l<NORMAL-1:l%3!==2;
+function win(){const g=G,l=g.lv,s=1+(!g.revived)+(!g.revived&&g.hp>=g.max/2);me().sc+=5+s*3;g.screws+=5+s*3;const sv=stars();sv[l]=Math.max(sv[l]||0,s);const p=bank(),more=l<NORMAL?l<NORMAL-1:l%3!==2;
  msg({t:g.newRole?`解鎖角色：${SETS[g.newRole].n}！`:l===NORMAL-1?'全部破關！你是機甲英雄':l>=NORMAL&&l%3===2?`${g.w.n}完成！`:'過關了！',p:g.newRole?'五件集滿了！下一關會變身成他出戰，到基地可以換回來':p,stars:s,loot:g.loot,gear:1,a:more?'下一關':'再玩一次',fa:()=>start(more?l+1:l),b:'回地圖',fb:()=>{G=null;drawMap()}})}
 function pause(){if(!run||!G)return;run=false;msg({t:'休息一下',p:'眼睛看看遠方，等一下再繼續',a:'繼續飛',fa:resume,b:'回地圖',fb:()=>{bank();G=null;drawMap()}})}
 $('msgA').onclick=()=>{wake();fA()};$('msgB').onclick=()=>fB();$('msgC').onclick=()=>{G=null;drawGear()};
