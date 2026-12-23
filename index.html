@@ -120,7 +120,7 @@ h1,h2,p{margin:0;font-weight:400}
 #aMsg{min-height:1.5em;color:#b3261e;margin-top:10px}#aMsg.good{color:#0b6b4f}
 </style>
 <div class="sheet" id="adult" hidden><div><h1>大人設定</h1>
- <form id="aOff"><p>輸入家庭密碼，這台就會共用星星、記錄，並換成本人的人偶。只要輸入一次。</p><label>家庭密碼<input id="aPw" type="password" autocomplete="current-password" maxlength="80" required></label><button class="jelly" id="aGo">連線</button></form>
+ <form id="aOff"><p>輸入家庭密碼，這台就會共用星星、記錄，並換成本人的人偶。只要輸入一次。</p><label>家庭密碼<input id="aPw" type="password" autocomplete="current-password" maxlength="80" required></label><label>這台的暱稱（給大人看記錄用，可留空）<input id="aName" type="text" autocomplete="off" maxlength="20" placeholder="例如：哥哥的平板"></label><button class="jelly" id="aGo">連線</button></form>
  <div id="aOn" hidden><p id="aWhen"></p><button class="soft" id="aSync">立即同步</button>
   <details><summary>更換家庭密碼</summary><form id="aChange"><label>舊密碼<input id="aOld" type="password" autocomplete="current-password" maxlength="80" required></label><label>新密碼（至少 8 個字，不能全是數字）<input id="aNew" type="password" autocomplete="new-password" minlength="8" maxlength="80" required></label><button class="jelly" id="aSave">換密碼</button></form></details>
   <button class="soft" id="aBye">中斷這台裝置</button></div>
@@ -230,7 +230,7 @@ function adultUI(){const on=!!save.token;$('aOff').hidden=on;$('aOn').hidden=!on
 $('adultB').onclick=()=>{$('map').hidden=true;$('adult').hidden=false;tell(ONLINE?'':'這是預覽版，正式上線後才能連線。');adultUI();if(save.token)sync()};
 $('adultX').onclick=()=>{$('adult').hidden=true;for(const i of['aPw','aOld','aNew'])$(i).value=''};
 const during=async(b,f)=>{if(!ONLINE){tell('這是預覽版，正式上線後才能連線。');return}b.disabled=true;tell('連線中…',1);try{await f()}catch(e){tell(SAY.net)}b.disabled=false;adultUI()};
-$('aOff').onsubmit=e=>{e.preventDefault();during($('aGo'),async()=>{const r=await post({a:'login',pw:$('aPw').value});if(!r.ok){tell(SAY[r.e]||SAY.error);return}save.token=r.token;$('aPw').value='';keep();adultUI();const s=await sync();tell(s==='ok'?'連線成功！星星和記錄已經同步。':SAY[s]||'連線成功，等一下會自動同步。',s==='ok')})};
+$('aOff').onsubmit=e=>{e.preventDefault();during($('aGo'),async()=>{const r=await post({a:'login',pw:$('aPw').value,name:$('aName').value});if(!r.ok){tell(SAY[r.e]||SAY.error);return}save.token=r.token;$('aPw').value='';keep();adultUI();const s=await sync();tell(s==='ok'?'連線成功！星星和記錄已經同步。':SAY[s]||'連線成功，等一下會自動同步。',s==='ok')})};
 $('aSync').onclick=()=>during($('aSync'),async()=>{const s=await sync();tell(s==='ok'?'同步好了。':SAY[s]||'正在同步，請等一下。',s==='ok')});
 $('aChange').onsubmit=e=>{e.preventDefault();during($('aSave'),async()=>{const r=await post({a:'passwd',old:$('aOld').value,pw:$('aNew').value});if(!r.ok){tell(r.e==='bad'?'舊密碼不對，再試一次。':SAY[r.e]||SAY.error);return}save.token=r.token;keep();$('aOld').value=$('aNew').value='';tell('密碼換好了。其他裝置要重新輸入一次。',1)})};
 $('aBye').onclick=()=>{forget();lastOK=0;adultUI();tell('這台已中斷連線，會變回卡通人物。星星還在。',1)};
