@@ -326,7 +326,7 @@ const SETS={volt:{n:'閃電',m:'#ffd23c',t:'#2f7de8',p:'星星會連環電擊'},
 const HERO={
  corn:{head(c,q){for(const s of[-1,1])path(c,`M${s*14} -8 Q${s*40} -14 ${s*(30+q)} ${-46-q*2} Q${s*18} -36 ${s*12} -24Z`,'#57b447',3.5);path(c,'M-23 -20 Q-26 -58 0 -58 Q26 -58 23 -20 Q0 -36 -23 -20Z','#ffd84a');for(const[x,y]of[[0,-50],[-9,-46],[9,-46],[-14,-36],[-5,-38],[5,-38],[14,-36]])circ(c,x,y,3.6,'#fff0a0',1.8)},
   wing(c,q){for(const s of[-1,1]){path(c,`M${s*8} 20 Q${s*52} 28 ${s*(50+q*2)} -24 Q${s*26} -14 ${s*8} 6Z`,'#7bd05c');path(c,`M${s*14} 14 Q${s*36} 10 ${s*(44+q)} -12`,'',2.5)}}},
- taiwan:{head(c,q){path(c,`M-40 -20 L0 ${-54-q} L40 -20 Q0 -10 -40 -20Z`,'#e2b266');path(c,'M-21 -33 L-15 -17 M0 -53 V-15 M21 -33 L15 -17','',2);if(q>2)circ(c,0,-54-q,5,'#ff5b6e',3)},
+ taiwan:{head(c,q){path(c,`M-40 -26 L0 ${-58-q} L40 -26 Q0 -20 -40 -26Z`,'#e2b266');path(c,'M-21 -38 L-15 -24 M0 -56 V-24 M21 -38 L15 -24','',2);if(q>2)circ(c,0,-58-q,5,'#ff5b6e',3)},
   wing(c,q){for(const s of[-1,1]){c.save();c.translate(s*(37+q),-6);c.rotate(s*.5);path(c,'M-10 24 Q-15 0 -10 -22 Q0 -34 10 -22 Q15 0 10 24 Q0 32 -10 24Z','#fff');path(c,'M-12 2 L0 -16 L12 2 L8 4 L0 -8 L-8 4Z','#2f7de8',2.5);c.restore()}},
   arm(c,q){for(const s of[-1,1]){path(c,`M${s*13} 13 L${s*28} 8 V18 L${s*14} 21Z`,'#2fa58a',3);c.save();c.translate(s*36,13);c.scale(.27+q*.012,.27+q*.012);ART.lid(c);c.restore()}},
   chest(c,q){PLAIN(c,'chest','taiwan',q);circ(c,0,17,8.5,'#fff',2.5);path(c,'M1.5 11 Q5 13 3.5 17 Q1.5 21 -.5 23 Q-3.5 20 -2.5 16 Q-1.5 12.5 1.5 11Z','#2fa58a',1.5)}},
@@ -812,8 +812,8 @@ function step(dt){
   if(e.burn>0){e.burn-=dt;if((e.bt=(e.bt||0)-dt)<=0){e.bt=.3;hurt(e,e.burnD);if(e.dead)continue}}
   e.seen=Math.max(0,(e.seen||0)-dt);if(e.dn&&(e.dt=(e.dt||0)-dt)<=0){e.dt=.4;word(num(e.dn*SHOW),e.x+R(-e.r*.5,e.r*.5),e.y-e.r*.2,17,'#fff');e.dn=0}
   const d=dt*(e.slow>0?.35:1),shoot=(n,k,v,sp=.25)=>{if(e.y<30||e.y>g.y-60)return;const a=Math.atan2(g.y-e.y,g.x-e.x);for(let i=0;i<n;i++)bad(k,e.x,e.y+8,a+(i-(n-1)/2)*sp,v*(easy?1:1.3))};
-  /* 原本不會攻擊的小怪也會開火；次數隨波數增加，畫面上的紅球有上限 */
-  if(!e.boss&&!e.donut&&e.trap<=0&&!e.small&&SHOOT[e.k]&&(e.gun=(e.gun??R(.5,2))-d)<=0){e.gun=(easy?2.3:1.6)*R(.8,1.25)*(1-g.wave*.018);if(g.bad.length<(easy?25:44)&&(g.wave>1||g.lv))shoot(...SHOOT[e.k](g))}
+  /* 原本不會攻擊的小怪也會開火；次數隨波數增加，畫面上的紅球有上限（2026-12-23 調少：射擊間隔拉長、同時在畫面上的敵彈上限降低，給小小孩好躲一點） */
+  if(!e.boss&&!e.donut&&e.trap<=0&&!e.small&&SHOOT[e.k]&&(e.gun=(e.gun??R(.5,2))-d)<=0){e.gun=(easy?2.9:2.0)*R(.8,1.25)*(1-g.wave*.018);if(g.bad.length<(easy?16:30)&&(g.wave>1||g.lv))shoot(...SHOOT[e.k](g))}
   if(e.push>0){e.push-=dt;e.y-=420*dt}
   else if(e.trap>0){e.trap-=dt;e.y+=Math.sin(e.age*5)*20*dt-8*dt}
   else if(e.boss)bossAI(e,dt);
