@@ -61,7 +61,7 @@ h1,h2,p{margin:0;font-weight:400}
 <canvas id="world" aria-label="小天才樂園，點地上角色就會走過去"></canvas>
 <div id="tags"></div>
 <div class="bar">
-  <div><button class="pill" id="me" aria-label="換人玩"><img id="meImg" alt=""><svg viewBox="0 0 24 24"><path fill="#ffb300" d="M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8 5.8 21.1l1.2-7L1.9 9.2l7-1z"/></svg><span id="num">0</span></button></div>
+  <div><button class="pill" id="me" aria-label="換人玩"><img id="meImg" alt=""><svg viewBox="0 0 24 24"><path fill="#ffb300" d="M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8 5.8 21.1l1.2-7L1.9 9.2l7-1z"/></svg><span id="num">0</span></button><button class="pill" id="tpill" aria-label="玩樂時間" title="玩樂時間">⏰ <span id="tmin">0</span></button></div>
   <div><button class="pill sq" id="snd">聲音開</button><button class="pill sq" id="mapB" data-z="地圖"></button></div>
 </div>
 <div id="tip"><span class="t" data-z="點地上，我就跑過去！"></span></div>
@@ -115,6 +115,16 @@ h1,h2,p{margin:0;font-weight:400}
 #adult input{font:inherit;font-size:18px;min-height:50px;padding:0 16px;border:2px solid #b9c6e4;border-radius:16px;background:#fff;color:var(--ink);width:100%;-webkit-user-select:text;user-select:text}
 #adult .jelly{width:100%;font-size:19px}
 #adult .soft{width:100%;min-height:48px;border-radius:24px;background:#e6f5fd;margin-top:8px}
+#aTimeWrap{margin-top:10px;text-align:left}
+#aTimeWrap summary{cursor:pointer;font-size:17px;padding:8px 0;font-weight:bold}
+.thint{font-size:13px;color:#5a6b86;margin:6px 0;line-height:1.5}
+#aTimeBox{display:grid;gap:8px;margin:8px 0}
+.trow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;background:#f2f7ff;border-radius:14px;padding:8px 12px}
+.trow b{font-size:16px}
+.trow .tctl{display:flex;gap:6px;align-items:center}
+.trow select{font:inherit;font-size:15px;min-height:42px;border:2px solid #b9c6e4;border-radius:12px;background:#fff;padding:0 6px}
+.trow input{width:58px;min-height:42px;font-size:15px;text-align:center;padding:0 4px;border:2px solid #b9c6e4;border-radius:12px}
+.trow input:disabled{background:#eef1f6;border-color:#dde3ee}
 #adult summary{min-height:48px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
 #adult button:disabled{opacity:.55}
 #aMsg{min-height:1.5em;color:#b3261e;margin-top:10px}#aMsg.good{color:#0b6b4f}
@@ -122,6 +132,7 @@ h1,h2,p{margin:0;font-weight:400}
 <div class="sheet" id="adult" hidden><div><h1>大人設定</h1>
  <form id="aOff"><p>輸入家庭密碼，這台就會共用星星、記錄，並換成本人的人偶。只要輸入一次。</p><label>家庭密碼<input id="aPw" type="password" autocomplete="current-password" maxlength="80" required></label><label>這台的暱稱（給大人看記錄用，可留空）<input id="aName" type="text" autocomplete="off" maxlength="20" placeholder="例如：哥哥的平板"></label><button class="jelly" id="aGo">連線</button></form>
  <div id="aOn" hidden><p id="aWhen"></p><button class="soft" id="aSync">立即同步</button>
+  <details id="aTimeWrap"><summary>⏰ 時數設定（練習賺、玩樂花）</summary><p class="thint">每個遊戲選「練習·賺／玩樂·花／不算」。練習填「一局全對可得幾分鐘」，照答對比例給、無條件捨去。玩樂每玩 1 分鐘扣 1 分，沒時間就玩不了（上限 120 分）。</p><div id="aTimeBox"></div><label>家庭密碼（改設定要確認）<input id="aTpw" type="password" autocomplete="current-password" maxlength="80"></label><button class="jelly" id="aTsave">儲存時數設定</button><p class="thint" id="aTmsg"></p></details>
   <details><summary>更換家庭密碼</summary><form id="aChange"><label>舊密碼<input id="aOld" type="password" autocomplete="current-password" maxlength="80" required></label><label>新密碼（至少 8 個字，不能全是數字）<input id="aNew" type="password" autocomplete="new-password" minlength="8" maxlength="80" required></label><button class="jelly" id="aSave">換密碼</button></form></details>
   <button class="soft" id="aBye">中斷這台裝置</button></div>
  <p id="aMsg" role="status"></p>
@@ -163,7 +174,7 @@ const sym=p=>{const m=p.match(/[ˊˇˋ]$/),q=[...(m?p.slice(0,-1):p)];return q.m
 const zy=t=>{const a=ZY[t];return a?[...t].map((c,i)=>a[i]?`<span class="z">${c}<i>${sym(a[i])}</i></span>`:c).join(''):t};
 document.querySelectorAll('[data-z]').forEach(e=>e.innerHTML=zy(e.dataset.z));
 /* 每個小孩各存各的：星星、帽子、今天玩過哪些、撿過哪些星星 */
-const KEY='kids_park_v1',day=()=>new Date().toLocaleDateString('sv-SE'),blank=()=>({stars:0,hat:0,day:'',done:[],got:[]});
+const KEY='kids_park_v1',day=()=>new Date().toLocaleDateString('sv-SE'),blank=()=>({stars:0,hat:0,day:'',done:[],got:[],tbal:0,tern:0,tsp:0,ternO:0,tspO:0});
 let save={who:'',mute:false,bro:blank(),sis:blank()};try{const o=JSON.parse(localStorage.getItem(KEY));if(o)save={...save,...o,bro:{...blank(),...o.bro},sis:{...blank(),...o.sis}}}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 const kid=()=>save[save.who||'bro'],today=()=>{const k=kid();if(k.day!==day()){k.day=day();k.done=[];k.got=[]}return k};
@@ -172,7 +183,7 @@ const speak=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtteranc
 let cur=-1,skip=-1,faces=[],hero=()=>{},goTo=i=>open_(i),reset=()=>{},party=()=>{},pT;
 const pop=t=>{$('pop').innerHTML=zy(t);$('pop').hidden=true;void $('pop').offsetWidth;$('pop').hidden=false;clearTimeout(pT);pT=setTimeout(()=>$('pop').hidden=true,2200)};
 function add(n){const k=today(),b=k.stars;k.mine+=n;k.stars+=n;HATS.forEach(([h,at],i)=>{if(i&&b<at&&k.stars>=at){k.hat=i;k.hatAt=Date.now();setTimeout(()=>{pop('得到新帽子了！');beep(523,659,784,1047);hero();party()},500)}});keep();hud();soon()}
-function hud(){const k=today();$('num').textContent=k.stars;$('snd').textContent=save.mute?'聲音關':'聲音開';document.querySelectorAll('#tags button').forEach((b,i)=>b.classList.toggle('ok',k.done.includes(GAMES[i].id)))}
+function hud(){const k=today();$('num').textContent=k.stars;const tm=$('tmin');if(tm)tm.textContent=Math.round(k.tbal||0);$('snd').textContent=save.mute?'聲音關':'聲音開';document.querySelectorAll('#tags button').forEach((b,i)=>b.classList.toggle('ok',k.done.includes(GAMES[i].id)))}
 $('tags').innerHTML=GAMES.map((g,i)=>`<button data-i="${i}" tabindex="-1">${zy(g.n)}</button>`).join('');
 $('tags').onclick=e=>{const b=e.target.closest('button');if(b)goTo(+b.dataset.i)};
 function open_(i){const g=GAMES[cur=i];$('cName').innerHTML=zy(g.n);$('cSay').innerHTML=zy(g.s);$('play').href=g.u;if(faces[i])$('cImg').src=faces[i];$('cImg').hidden=!faces[i];$('card').hidden=false;$('jump').hidden=$('all').hidden=$('tip').hidden=true;beep(660,880)}
@@ -180,10 +191,22 @@ function shut(){if(cur<0)return;skip=cur;cur=-1;$('card').hidden=true;$('jump').
 $('bye').onclick=shut;$('read').onclick=()=>{const g=GAMES[cur];speak('我是'+g.w+'。'+g.n+'。'+g.s)};
 /* 遊戲直接在樂園裡面開；預覽頁不能嵌別的網站，才會另開分頁 */
 const INSIDE=typeof google!=='undefined'&&!!google.script||/github\.io$/.test(location.hostname);
-const leave=()=>{$('game').hidden=true;$('gBody').innerHTML='';shut();reset();hud();window.focus();soon(300)};window.__park={leave};
+const leave=()=>{spendStop();$('game').hidden=true;$('gBody').innerHTML='';shut();reset();hud();window.focus();soon(300)};window.__park={leave};
 try{if(window.parent!==window&&parent.__park&&parent.__park!==window.__park)parent.__park.leave()}catch(e){}
 $('gBack').onclick=leave;
-$('play').onclick=e=>{const k=today(),g=GAMES[cur];if(!k.done.includes(g.id)){k.done.push(g.id);add(3)}k.got=[];keep();reset();if(INSIDE){e.preventDefault();$('gName').innerHTML=zy(g.n);const f=document.createElement('iframe');f.title=g.n;f.allow='fullscreen; autoplay';f.onload=()=>f.focus();f.src=$('play').href;$('gBody').replaceChildren(f);$('game').hidden=false}};
+/* ===== 時數零用錢：練習答對賺時間、玩樂花時間 ===== */
+const TCAP=120;
+let TCFG={math:{m:'earn',full:5},oddeven:{m:'earn',full:5},color:{m:'earn',full:5},clock:{m:'earn',full:5},sudoku:{m:'earn',full:5},balance:{m:'earn',full:5},pattern:{m:'earn',full:5},numhunt:{m:'earn',full:5},race:{m:'spend'},snake:{m:'spend'},robot:{m:'spend'},fly:{m:'spend'}};
+const tmode=id=>((TCFG[id]||{}).m)||'none';
+const tbNum=v=>Math.max(0,+v||0);
+const tbCalc=k=>{k.tbal=Math.max(0,Math.min(TCAP,(tbNum(k.tern)+tbNum(k.ternO))-(tbNum(k.tsp)+tbNum(k.tspO))))};
+function applyCfg(tc){if(!tc||typeof tc!=='object')return false;let ch=false;for(const g in TCFG){const c=tc[g];if(c&&(c.m==='earn'||c.m==='spend'||c.m==='none')){const n={m:c.m};if(c.m==='earn')n.full=Math.max(0,Math.min(TCAP,Math.round(+c.full||0)));TCFG[g]=n;ch=true}}if(ch){try{localStorage.setItem('kids_tcfg_v1',JSON.stringify(TCFG))}catch(e){}}return ch}
+try{const sc=JSON.parse(localStorage.getItem('kids_tcfg_v1'));if(sc)applyCfg(sc)}catch(e){}
+let spT=0;
+function spendStop(){if(spT){clearInterval(spT);spT=0}}
+function spendStart(id){spendStop();spT=setInterval(()=>{const k=today();if((k.tbal||0)>0){k.tsp=tbNum(k.tsp)+1;tbCalc(k)}keep();hud();soon();if((k.tbal||0)<=0){spendStop();leave();pop('時間到了！去練習再賺時間吧 ⏰');beep(392,330,262)}},60000)}
+addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='kidsEarn')return;const g=TCFG[d.game];if(!g||g.m!=='earn')return;const right=Math.max(0,Math.floor(+d.right||0)),total=Math.max(0,Math.floor(+d.total||0));if(!total)return;const k=today(),want=Math.floor((g.full||5)*Math.min(1,right/total));if(want<=0){pop('答對 '+right+'/'+total+'，這次沒賺到時間，再加油！');beep(392,330);return}const got=Math.max(0,Math.min(want,TCAP-(k.tbal||0)));if(got<=0){pop('時間滿了 ⏰（'+Math.round(k.tbal||0)+' 分）');return}k.tern=tbNum(k.tern)+got;tbCalc(k);keep();hud();soon();pop('答對 '+right+'/'+total+'，+'+got+' 分鐘 ⏰');beep(784,988,1047)});
+$('play').onclick=e=>{const k=today(),g=GAMES[cur];if(tmode(g.id)==='spend'&&(k.tbal||0)<1){e.preventDefault();pop('時間用完了！先去練習賺時間 ⏰');beep(330,262);return}if(!k.done.includes(g.id)){k.done.push(g.id);add(3)}k.got=[];keep();reset();if(INSIDE){e.preventDefault();$('gName').innerHTML=zy(g.n);const f=document.createElement('iframe');f.title=g.n;f.allow='fullscreen; autoplay';f.onload=()=>f.focus();f.src=$('play').href;$('gBody').replaceChildren(f);$('game').hidden=false;if(tmode(g.id)==='spend')spendStart(g.id)}};
 $('snd').onclick=()=>{save.mute=!save.mute;keep();hud();beep(700)};
 $('me').onclick=()=>$('pick').hidden=false;
 for(const[b,w]of[['kBro','bro'],['kSis','sis']])$(b).onclick=()=>{save.who=w;try{localStorage.setItem(QKID,w)}catch(e){}today();keep();hud();hero();reset();$('pick').hidden=true;beep(523,784)};
@@ -198,7 +221,7 @@ addEventListener('pagehide',keep);
 const SYNC='https://script.google.com/macros/s/AKfycbw4q0DHEXMYl_hPJpqgeU8hj1PStp0vuttGcZuneRDrMiG_bxeXygOMiK7i8OXTkWiU/exec',ONLINE=/^https:/.test(SYNC),FKEY='kids_park_fig',QSTAT='kids_quiz_stats_v1',QKID='kids_quiz_current',WHO=['bro','sis'];
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>('0'+x.toString(16)).slice(-2)).join('');
 if(!save.dev)save.dev=newId();save.math=save.math||{};
-for(const w of WHO){const k=save[w];if(k.mine==null){k.mine=k.stars;k.other=0}k.hatAt=k.hatAt||0;k.gift=k.gift||'';save.math[w]={ep:0,mine:{},base:{},...save.math[w]}}
+for(const w of WHO){const k=save[w];if(k.mine==null){k.mine=k.stars;k.other=0}k.hatAt=k.hatAt||0;k.gift=k.gift||'';k.tern=tbNum(k.tern);k.tsp=tbNum(k.tsp);k.ternO=tbNum(k.ternO);k.tspO=tbNum(k.tspO);tbCalc(k);save.math[w]={ep:0,mine:{},base:{},...save.math[w]}}
 const readQ=()=>{try{return JSON.parse(localStorage.getItem(QSTAT))||{}}catch(e){return{}}},writeQ=o=>{try{localStorage.setItem(QSTAT,JSON.stringify(o))}catch(e){}};
 /* 數學頁新增的作答，算進這台自己的累計 */
 function absorb(){const Q=readQ(),now=Date.now();for(const w of WHO){const L=Q[w]||{},M=save.math[w],B=M.base;
@@ -207,7 +230,7 @@ function absorb(){const Q=readQ(),now=Date.now();for(const w of WHO){const L=Q[w
    const m=M.mine[s]||[0,0,0,3,0,0];M.mine[s]=[m[0]+Math.max(0,d[0]),m[1]+Math.max(0,d[1]),m[2]+Math.max(0,d[2]),e.box||3,now,Math.max(m[5],e.lastWrong||0)];M.base[s]=[e.right,e.wrong,e.seen,e.box]}}
  keep()}
 function applyCloud(C){absorb();const Q=readQ();for(const w of WHO){const c=C[w],k=save[w],M=save.math[w];if(!c)continue;
-  k.other=c.s;k.stars=k.mine+k.other;if(c.hatAt>k.hatAt){k.hat=c.hat;k.hatAt=c.hatAt}if(c.gift>k.gift)k.gift=c.gift;
+  k.other=c.s;k.stars=k.mine+k.other;k.ternO=tbNum(c.tern);k.tspO=tbNum(c.tsp);tbCalc(k);if(c.hatAt>k.hatAt){k.hat=c.hat;k.hatAt=c.hatAt}if(c.gift>k.gift)k.gift=c.gift;
   if(c.day===k.day)k.done=[...new Set([...k.done,...c.done])];else if(c.day>k.day){k.day=c.day;k.done=[...c.done];k.got=[]}
   if(c.ep>M.ep){M.ep=c.ep;M.mine={}}
   if(c.ep===M.ep){const L={};M.base={};for(const s of new Set([...Object.keys(M.mine),...Object.keys(c.m)])){const a=M.mine[s],b=c.m[s],z=a&&b?[a[0]+b[0],a[1]+b[1],a[2]+b[2],a[4]>=b[4]?a[3]:b[3],0,Math.max(a[5],b[5])]:a||b;
@@ -218,15 +241,18 @@ let busy=false,again=false,soonT,lastOK=0,figsReady=()=>{},synced=()=>{};
 const soon=(ms=4000)=>{if(!ONLINE||!save.token)return;clearTimeout(soonT);soonT=setTimeout(sync,ms)};
 function forget(){delete save.token;keep();try{localStorage.removeItem(FKEY)}catch(e){}for(const w in FIG)delete FIG[w];figsReady()}
 async function sync(){if(!ONLINE||!save.token)return'off';if(!$('game').hidden){soon(15000);return'busy'}if(busy){again=true;return'busy'}busy=true;let res='net';
- try{absorb();const kids={};for(const w of WHO){const k=save[w],M=save.math[w];kids[w]={s:k.mine,hat:k.hat,hatAt:k.hatAt,day:k.day,done:k.done,gift:k.gift,ep:M.ep,m:M.mine}}
-  const r=await post({a:'sync',kids});if(r.ok){if($('game').hidden){const h=kid().hat;applyCloud(r.kids);hud();synced(h!==kid().hat)}lastOK=Date.now();res='ok';if(!FIG.bro)photos()}else if(r.e==='auth'){forget();res='auth'}else res=r.e}catch(e){}
+ try{absorb();const kids={};for(const w of WHO){const k=save[w],M=save.math[w];kids[w]={s:k.mine,hat:k.hat,hatAt:k.hatAt,day:k.day,done:k.done,gift:k.gift,ep:M.ep,m:M.mine,tern:k.tern,tsp:k.tsp}}
+  const r=await post({a:'sync',kids});if(r.ok){if(r.tcfg)applyCfg(r.tcfg);if($('game').hidden){const h=kid().hat;applyCloud(r.kids);hud();synced(h!==kid().hat)}lastOK=Date.now();res='ok';if(!FIG.bro)photos()}else if(r.e==='auth'){forget();res='auth'}else res=r.e}catch(e){}
  busy=false;if(again){again=false;soon(500)}adultUI();return res}
 async function photos(){try{const r=await post({a:'photos'});if(r.ok&&r.fig&&save.token){Object.assign(FIG,r.fig);try{localStorage.setItem(FKEY,JSON.stringify(r.fig))}catch(e){}figsReady()}}catch(e){}}
 if(save.token&&!FIG.bro)try{const f=JSON.parse(localStorage.getItem(FKEY));if(f)Object.assign(FIG,f)}catch(e){}
 /* 大人設定 */
 const SAY={bad:'密碼不對，再試一次。',locked:'輸錯太多次，請等 15 分鐘再試。',unset:'還沒有設定家庭密碼。請先到試算表的「小天才」選單設定。',weak:'新密碼太簡單：至少 8 個字，而且不能全是數字。',net:'連不上網路，等一下再試。記錄還在這台裝置上。',auth:'密碼換過了，請重新輸入。',error:'後台出了點問題，等一下再試。',full:'後台出了點問題，等一下再試。'};
 const tell=(t,ok)=>{$('aMsg').textContent=t;$('aMsg').className=ok?'good':''};
-function adultUI(){const on=!!save.token;$('aOff').hidden=on;$('aOn').hidden=!on;if(on)$('aWhen').textContent=lastOK?'已連線，上次同步：'+new Date(lastOK).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'已連線，正在同步…'}
+function adultUI(){const on=!!save.token;$('aOff').hidden=on;$('aOn').hidden=!on;if(on){$('aWhen').textContent=lastOK?'已連線，上次同步：'+new Date(lastOK).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'已連線，正在同步…';try{renderTimeCfg()}catch(e){}}}
+function renderTimeCfg(){const box=$('aTimeBox');if(!box)return;box.innerHTML=GAMES.map(g=>{const c=TCFG[g.id]||{m:'none'};return `<div class="trow"><b>${zy(g.n)}</b><div class="tctl"><select data-g="${g.id}"><option value="earn"${c.m==='earn'?' selected':''}>練習·賺</option><option value="spend"${c.m==='spend'?' selected':''}>玩樂·花</option><option value="none"${c.m==='none'?' selected':''}>不算</option></select><input type="number" min="0" max="120" inputmode="numeric" data-f="${g.id}" value="${c.m==='earn'?(c.full==null?5:c.full):''}"${c.m==='earn'?'':' disabled'} aria-label="一局滿分幾分鐘"></div></div>`}).join('');box.querySelectorAll('select').forEach(s=>s.onchange=()=>{const inp=box.querySelector('input[data-f="'+s.dataset.g+'"]');if(s.value==='earn'){inp.disabled=false;if(!inp.value)inp.value=5}else inp.disabled=true})}
+function gatherCfg(){const box=$('aTimeBox'),cfg={};box.querySelectorAll('select').forEach(s=>{const g=s.dataset.g,m=s.value,o={m};if(m==='earn'){const inp=box.querySelector('input[data-f="'+g+'"]');o.full=Math.max(0,Math.min(120,Math.round(+inp.value||0)))}cfg[g]=o});return cfg}
+$('aTsave').onclick=()=>during($('aTsave'),async()=>{const pw=$('aTpw').value;if(!pw){tell('請先輸入家庭密碼');return}const r=await post({a:'settime',pw,cfg:gatherCfg()});if(!r.ok){tell(r.e==='bad'?'密碼不對，再試一次。':SAY[r.e]||SAY.error);return}$('aTpw').value='';if(r.tcfg)applyCfg(r.tcfg);renderTimeCfg();hud();tell('時數設定已儲存，其他裝置稍後會同步。',1)});
 $('adultB').onclick=()=>{$('map').hidden=true;$('adult').hidden=false;tell(ONLINE?'':'這是預覽版，正式上線後才能連線。');adultUI();if(save.token)sync()};
 $('adultX').onclick=()=>{$('adult').hidden=true;for(const i of['aPw','aOld','aNew'])$(i).value=''};
 const during=async(b,f)=>{if(!ONLINE){tell('這是預覽版，正式上線後才能連線。');return}b.disabled=true;tell('連線中…',1);try{await f()}catch(e){tell(SAY.net)}b.disabled=false;adultUI()};

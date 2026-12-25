@@ -254,6 +254,7 @@
                 tbody.innerHTML += `<tr><td>${i+1}</td><td>${res.q}</td><td>${res.a}</td><td class="${res.status?'correct':'wrong'}">${res.status?'✓':'✗'}</td></tr>`;
             });
             document.getElementById('total-score').innerText = `最終得分：${score*10} 分`;
+            try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'clock',right:score,total:results.length},'*');}catch(e){}
         }
 
         window.onresize = fitClock;

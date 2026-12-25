@@ -715,6 +715,7 @@
         });
 
         const score = Math.round((correctCount / total) * 100);
+        try { if (window.parent && window.parent !== window) window.parent.postMessage({ t: 'kidsEarn', game: 'math', right: correctCount, total: total }, '*'); } catch (e) {}
 
         document.getElementById('quiz-screen').style.display = 'none';
         document.getElementById('result-screen').style.display = 'block';

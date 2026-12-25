@@ -196,6 +196,7 @@ function checkAll(){
   }
   selCell=null; render(marks);
   if(!wrong && !empty){
+    if(!finished){try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'sudoku',right:1,total:1},'*');}catch(e){}}
     finished=true; doneCount++; document.getElementById('done-count').textContent=doneCount;
     setMsg('🎉 全部答對！好厲害！');
   } else if(wrong){

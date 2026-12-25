@@ -167,6 +167,7 @@
         const cells = document.querySelectorAll('td');
         let score = 0;
         let totalTarget = 0;
+        let rightCells = 0;
 
         cells.forEach(cell => {
             const val = parseInt(cell.innerText);
@@ -176,13 +177,16 @@
             if (isActuallyTarget) totalTarget++;
 
             if (isSelected && isActuallyTarget) {
-                cell.className = 'correct'; score++;
+                cell.className = 'correct'; score++; rightCells++;
             } else if (isSelected && !isActuallyTarget) {
                 cell.className = 'wrong';
             } else if (!isSelected && isActuallyTarget) {
                 cell.className = 'wrong';
+            } else {
+                rightCells++;
             }
         });
+        try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'oddeven',right:rightCells,total:cells.length},'*');}catch(e){}
 
         document.getElementById('game-table').classList.add('game-over');
         document.getElementById('finish-btn').style.display = 'none';

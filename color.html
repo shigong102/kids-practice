@@ -219,6 +219,7 @@
                 });
                 document.getElementById('main-btn').innerText = "再挑戰一次！";
                 document.getElementById('status').innerText = correct === answerKey.length ? "🌈 太完美了！全對！" : `加油！答對了 ${correct} 格`;
+                try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'color',right:correct,total:answerKey.length},'*');}catch(e){}
             } else {
                 initGame();
             }

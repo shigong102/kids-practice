@@ -232,6 +232,7 @@ function tap(x,y){
   var n=Object.keys(found).length;
   if(n>=cfg.count){
     done=true; var sec=Math.floor((Date.now()-t0)/1000);
+    try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'numhunt',right:cfg.count,total:cfg.count},'*');}catch(e){}
     setMsg('🎉 全部找到了！用了 '+sec+' 秒');
   } else setMsg('👍 找到第 '+n+' 組！還有 '+(cfg.count-n)+' 組');
 }

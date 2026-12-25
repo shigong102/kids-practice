@@ -160,6 +160,7 @@ function nextQ(){
   cur++;
   if(cur>=TOTAL){
     var sc=Math.round(correct/TOTAL*100);
+    try{if(window.parent!==window)window.parent.postMessage({t:'kidsEarn',game:'pattern',right:correct,total:TOTAL},'*');}catch(e){}
     document.getElementById('quiz').style.display='none';
     document.getElementById('result').style.display='block';
     document.getElementById('score').textContent=sc;
