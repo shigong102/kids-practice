@@ -1085,7 +1085,7 @@ function steer(b,dt){
  if(b.orb){const e=b.orb;b.oa+=dt*2.6;const r=Math.min(e.r+34,b.a*170);b.x=e.x+Math.cos(b.oa)*r;b.y=e.y+Math.sin(b.oa)*r;if(e.dead)b.dead=1;if(b.a>b.rel){const t=Math.atan2(G.y-b.y,G.x-b.x);b.vx=Math.cos(t)*b.sp;b.vy=Math.sin(t)*b.sp;b.orb=null}}
  if(b.life&&b.a>b.life)b.dead=1}
 const GRUNT=['吃我這招！','看你往哪跑！','還沒完呢！'];
-function bossAct(e){const g=G,v=(ez()?1:1.3)*(e.raged?1.12:1);e.n=(e.n||0)+1;e.cd=(ez()?1.75:1.3)*(e.raged?.72:1);
+function bossAct(e){const g=G,v=(ez()?1:1.5)*(e.raged?1.12:1);e.n=(e.n||0)+1;e.cd=(ez()?1.75:1.3)*(e.raged?.72:1);
  if(e.n%(e.raged?3:4)===0){const[m,name]=e.sig||SIG[e.k];e.sigT=.9;e.cd+=2.1;word(name+'！',W/2,H*.3,44,'#ff5b6e');g.shake=Math.max(g.shake,8);sfx('roar');after(e,.75,()=>m.split(',').forEach((x,i)=>i?after(e,.55,()=>MV[x](e,v)):MV[x](e,v)));return}
  const mv=e.moves[(e.mi=(e.mi||0)+1)%e.moves.length];/* 自己計數，才不會有招式一直被必殺技蓋掉 */MV[mv](e,v);if(mv==='spiral'||mv==='stream'||mv==='spin'||mv==='orbit'||mv==='blink')e.cd+=.9;if(e.n%3===1)word(R()<.7?BOSS[e.k][1]:GRUNT[R(3)|0],e.x,e.y+e.r,26)}
 function bossRage(e){e.raged=1;e.guard=.8;e.cd=1;G.shake=14;sfx('roar');const f2=!e.fake&&e.tier===2&&FORM2[e.k];if(f2){e.art=f2.art;e.moves=f2.moves.split(',');e.sig=f2.sig;e.r=84;e.guard=1.6;e.cd=1.6;e.q=[];e.morph=1.1;G.bad.length=0;G.bossN=f2.name;G.shake=22;word('變身！'+f2.say,W/2,H*.36,46,'#ffb02e');puff(e.x,e.y,55,['#ff8426','#7d48b4','#fff27a'],460);tone(90,700,.9,'sawtooth',.12);after(e,1.1,()=>MV.flower(e,1));return}
@@ -1208,7 +1208,7 @@ const lvInfo=d=>{let l=1,e=expOf(d);while(l<60&&e>=lvNeed(l)){e-=lvNeed(l);l++}r
 function stats(d=me()){const w=worn(d),{l}=lvInfo(d),o={l,atk:0,def:(l-1)*.6,hp:100+(l-1)*12};for(const s in w){const p=partStat(s,...w[s]);for(const k in p)o[k]+=p[k]}o.atk=(27+(l-1)*7)*(1+o.atk/100);const U=d.up||{};o.atk*=1+.06*(U.atk||0);o.hp*=1+.08*(U.hp||0);o.def+=5*(U.def||0);for(const k in o)o[k]=Math.round(o[k]);return o}
 const power=()=>{const t=stats();return Math.round(t.atk*4+t.def*5+t.hp)};
 /* 防禦越高，受到的傷害打越多折 */
-const cut=(atk,def)=>Math.max(1,Math.round(atk*100/(100+def*1.7)*R(.92,1.08)));
+const cut=(atk,def)=>Math.max(1,Math.round(atk*100/(100+def*1.15)*R(.92,1.08)));
 /* 基礎血量：實際血量＝基礎血量 × 第幾關 × 第幾波（高手飛再 ×1.6） */
 const BASEHP={drum:70,fpillow:56,flamp:54,fdrawer:76,pill:50,syringe:56,bandaid:54,redbag:52,lantern:70,chip:40,cookie:46,naruto:50,meatball:78,chop:54,coin:50,battery:72,plug:54,earbud:46,appicon:56,poo:54,tproll:48,plunger:64,brush:56,tire:56,box:78,minibear:58,minidog:66,button:46,yarn:54,ant:42,bee:48,butterfly:50,beetle:88,helmet:70,lifebuoy:54,blaze:50,tennis:40,baseball:52,bowling:92,fwhite:46,fred:56,fmix:66,fblue:54,fyellow:48,note:46,note2:58,maraca:56,seed:36,leaf:46,acorn:76,squirrel:56,pecker:56,frog:54,dragonfly:44,shrimp:62,turtle:84,cone:54,car:58,brick:88,desk:66,wrench:52,raptor:54,egg:86,ptero:50,babydino:56,bone:60,chalk:54,plane:44,eraser:74,dodge:60,milk:64,sparrow:46,worm:58,locust:48,radish:66,snail:100,blackcat:50,mummy:96,ginger:44,bell:52,cane:56,elf:70,ghost:66,bat:58,jelly:26,sock:34,fish:36,toast:42,chili:48,puffy:54,ufo:56,cloud:70,rock:88,bot:115},BOSSHP=[2250,2700,5400];
 for(const k in BASEHP)BASEHP[k]=Math.round(BASEHP[k]*1.5);/* 小怪的血也多一半 */
@@ -1222,7 +1222,7 @@ const atkOf=(k,tier)=>Math.round((tier===undefined?FATK[k]||10:[18,23,28][tier])
 /* ========== 遊戲狀態 ========== */
 let lastT=0,G=null,run=false,T=0,drag=null;const keys={};
 function fresh(lv){const w=worn(),st=stats(),max=st.hp;
- return{lv,pl:strength(lv),st,md:{},bf:{},mt:{},rg:5,w:WORLDS[wOf(lv)],sub:lv-START[wOf(lv)],t:0,score:0,hp:max,max,x:W/2,y:H*.76,inv:2,tilt:0,arms:{star:1},cd:{},lvn:1,xp:0,need:5,ult:0,big:0,form:null,magnet:0,foes:[],shots:[],bad:[],bits:[],drops:[],words:[],paws:[],bolts:[],whips:[],lasers:[],zones:[],booms:[],beam:0,flip:0,choo:0,spawn:1,gift:20,wave:0,wLeft:0,wT:0,wait:2.6,hs:2,lids:[],boss:null,shake:0,revived:false,over:0,kills:0,warn:0,loot:[],gear:w,set:setNow(w),rcd:1,shield:0,shT:8,drone:1,clank:0,screws:0}}
+ return{lv,pl:strength(lv),st,md:{},bf:{},mt:{},rg:5,w:WORLDS[wOf(lv)],sub:lv-START[wOf(lv)],t:0,score:0,hp:max,max,x:W/2,y:H*.76,inv:2,tilt:0,arms:{star:1},cd:{},lvn:1,xp:0,need:5,ult:0,big:0,form:null,magnet:0,foes:[],shots:[],bad:[],bits:[],drops:[],words:[],paws:[],bolts:[],whips:[],lasers:[],zones:[],booms:[],beam:0,flip:0,choo:0,spawn:1,gift:34,wave:0,wLeft:0,wT:0,wait:2.6,hs:2,lids:[],boss:null,shake:0,revived:false,over:0,kills:0,warn:0,loot:[],gear:w,set:setNow(w),rcd:1,shield:0,shT:8,drone:1,clank:0,screws:0}}
 const bf=k=>G&&G.bf?.[k]||0,scale=()=>Math.pow(.84,bf('small'));
 const qual=s=>G.gear[s]?G.gear[s][1]:0;
 function regear(){G.gear=worn();G.set=setNow(G.gear);G.st=stats();G.st.hp=Math.round(G.st.hp*(1+.2*bf('hp')));G.st.def+=15*bf('def');const m=G.st.hp;if(m>G.max)G.hp+=m-G.max;G.max=m;G.hp=Math.min(G.hp,m)}
@@ -1250,7 +1250,7 @@ function modHit(e,d,md){const id=md.id;if(md.burn){e.burn=2.4;e.burnD=Math.max(e
  if((md.chain||md.boom)&&(G.mt[id]||0)<G.t){G.mt[id]=G.t+.3;if(md.chain)zap(e.x,e.y,2+md.chain,d*.7,new Set([e]));if(md.boom)boom(e.x,e.y,52,d*.75)}}
 /* 魔王飛到定位以前打不動 */
 const settled=e=>!e.boss||e.fake||e.ready||(e.y>=(e.stop||0)-5||e.age>7?(e.ready=1):0);
-function hurt(e,d,src,md){if(!alive(e))return;if(!settled(e)){if(!e.tipd){e.tipd=1;word('還沒就定位，打不動！',W/2,Math.max(150,e.y+e.r+34),24,'#a8ecff')}return}const raw=d;if(d<900){d*=G.pow;if(R()<.05+.1*bf('crit')+.02*((me().up||{}).crit||0)){d*=2+.5*bf('cdmg');if(R()<.3||e.boss&&R()<.15)word('暴擊！',e.x+R(-15,15),e.y-e.r*.6,19,'#ffb02e')}}if(e.guard>0&&d<900)d*=.25;e.hp-=d;e.fl=.09;e.seen=1.2;if(e.boss&&d<900)e.dn=(e.dn||0)+d;
+function hurt(e,d,src,md){if(!alive(e))return;if(!settled(e)){if(!e.tipd){e.tipd=1;word('還沒就定位，打不動！',W/2,Math.max(150,e.y+e.r+34),24,'#a8ecff')}return}const raw=d;if(d<900){d*=G.pow;if(R()<.05+.1*bf('crit')+.02*((me().up||{}).crit||0)){d*=2+.5*bf('cdmg');if(R()<.3||e.boss&&R()<.15)word('暴擊！',e.x+R(-15,15),e.y-e.r*.6,19,'#ffb02e')}}if(e.guard>0&&d<900)d*=.25;if(e.boss&&d<900)d*=.6;e.hp-=d;e.fl=.09;e.seen=1.2;if(e.boss&&d<900)e.dn=(e.dn||0)+d;
  if(src==='star'&&G.set&&e.hp>0){const[s,n]=G.set;if(s==='ice')e.slow=Math.max(e.slow,.4);if(s==='volt'&&R()<(n>4?.22:.12))zap(e.x,e.y,n-1,8,new Set([e]))}
  if(e.hp<=0)kill(e);else if(md&&raw<900)modHit(e,raw,md)}
 function zap(x,y,n,d,hit=new Set(),md){const pts=[[x,y]];for(let i=0;i<n;i++){const e=near(x,y,hit,i?170:420);if(!e)break;hit.add(e);x=e.x;y=e.y;pts.push([x,y]);hurt(e,d,0,md)}if(pts.length>1)G.bolts.push({pts,l:.2})}
@@ -1266,7 +1266,7 @@ function kill(e){e.dead=true;BA=e.atk;G.kills++;G.score+=e.s;gainExp(Math.round(
  if(G.set?.[0]==='corn'&&!e.boss&&R()<(G.set[1]>4?.5:.3))kernels(e.x,e.y,6,'nib');
  if(e.boss){G.bad.length=G.lasers.length=G.zones.length=0;for(const o of G.foes)o.dead=true;const last=G.wave>=WAVES,set=BOSS[e.k][2],d=me();(d.boss??={})[e.k]=(d.boss[e.k]||0)+1;keep();const y=Math.max(60,e.y);
   if(R()<dropRate(e.tier)){newCap(e.x,y,set);word('掉寶了！！',W/2,H*.52,52,'#ffe14d');puff(e.x,y,40,RB,360);G.shake=14}else for(let i=0;i<[3,4,6][e.tier];i++)drop('screw',e.x+R(-30,30),y);SFX.win();
-  if(last){G.over=1.7+EXIT;if(e.k==='oldtree'||e.k==='bigseed'){G.over+=1.4;G.burst=1;G.shake=24;word('最後的大爆炸！快閃！',W/2,H*.4,38,'#ff5b6e');puff(e.x,y,60,RB,480);tone(90,30,.8,'sawtooth',.2);const p=e.k==='oldtree'?'leafdrop':'seed';for(let r=0;r<3;r++)for(let i=0;i<20;i++){const a=(i+r/3)*TAU/20;G.bad.push({k:'ink',x:e.x,y,vx:Math.cos(a)*(170+r*20),vy:Math.sin(a)*(170+r*20),a:0,atk:e.atk*.6,hold:.35+r*.45,bb:p})}}}else{G.boss=null;G.wait=3;G.hp=Math.min(G.max,G.hp+Math.round(G.max*.2));word(G.wave===5?'小王打倒！':'中王打倒！',W/2,H*.4,44,'#ffe14d')}}}
+  if(last){G.over=1.7+EXIT;if(e.k==='oldtree'||e.k==='bigseed'){G.over+=1.4;G.burst=1;G.shake=24;word('最後的大爆炸！快閃！',W/2,H*.4,38,'#ff5b6e');puff(e.x,y,60,RB,480);tone(90,30,.8,'sawtooth',.2);const p=e.k==='oldtree'?'leafdrop':'seed';for(let r=0;r<3;r++)for(let i=0;i<20;i++){const a=(i+r/3)*TAU/20;G.bad.push({k:'ink',x:e.x,y,vx:Math.cos(a)*(170+r*20),vy:Math.sin(a)*(170+r*20),a:0,atk:e.atk*.6,hold:.35+r*.45,bb:p})}}}else{G.boss=null;G.wait=3;G.hp=Math.min(G.max,G.hp+Math.round(G.max*.1));word(G.wave===5?'小王打倒！':'中王打倒！',W/2,H*.4,44,'#ffe14d')}}}
 
 /* ========== 發射 ========== */
 let fm=1,CUR=null;/* CUR＝正在開火那把武器的強化 */
@@ -1300,13 +1300,13 @@ const FIRE={
 };
 function hitMe(atk=10){if(G.burst){if(!G.ex&&!(G.inv>0)&&!(G.big>0)){G.hp=Math.max(1,G.hp-Math.round(atk));G.inv=1;G.shake=8;sfx('pop')}return}if(G.inv>0||G.over)return;/* 變身的時候不能擋子彈 */if(G.set?.[0]==='steel'&&!roleNow()&&G.big<=0&&R()<(G.set[1]>4?.55:.35)){G.inv=1;tone(1500,500,.15,'square',.09);word('鋼板擋住！',G.x,G.y-45,26,'#dfe6ee');return}
  if(G.shield){G.shield=0;G.inv=1.2;G.shT=16;sfx('pop');word('護罩擋住了！',G.x,G.y-45,26,'#c9b6ff');return}
- {const n=Math.max(cut(atk,G.st.def),Math.round(G.max*.04));/* 再怎麼會防，一次至少扣 4% */G.hp=Math.max(0,G.hp-n);G.hitN=(G.hitN||0)+1;G.dmgT=(G.dmgT||0)+n;G.inv=.9;G.shake=9;sfx('ouch');word('-'+n,G.x,G.y-48,34,'#ff6b7f')}puff(G.x,G.y,12,['#fff','#ff5b6e']);if(G.hp<=0){run=false;setTimeout(lose,500)}}
+ {const n=Math.max(cut(atk,G.st.def),Math.round(G.max*.06));/* 再怎麼會防，一次至少扣 6% */G.hp=Math.max(0,G.hp-n);G.hitN=(G.hitN||0)+1;G.dmgT=(G.dmgT||0)+n;G.inv=.9;G.shake=9;sfx('ouch');word('-'+n,G.x,G.y-48,34,'#ff6b7f')}puff(G.x,G.y,12,['#fff','#ff5b6e']);if(G.hp<=0){run=false;setTimeout(lose,500)}}
 function openGift(){const k=G.hp<=G.max*.6&&R()<.5?0:1+(R(3)|0);SFX.up();const say=(t,c)=>word(t,W/2,H*.4,38,c);
- if(k===0){G.hp=Math.min(G.max,G.hp+Math.round(G.max*.5));say('補血一半！','#ff9dbb')}
+ if(k===0){G.hp=Math.min(G.max,G.hp+Math.round(G.max*.3));say('補血３成！','#ff9dbb')}
  if(k===1){G.magnet=9;say('糖果磁鐵！','#ffe14d')}
  if(k===2){for(const e of G.foes)if(!e.boss){e.donut=true;e.hp=1}G.bad.length=0;for(let i=0;i<8;i++)foe('jelly',R(40,W-40),R(40,H*.45),{donut:true,hp:1,v:30});say('怪物變甜甜圈！','#ff9dcb')}
  if(k===3){G.ult=100;say('變身集滿！','#ffe14d')}}
-function goBig(f){if(!run||!G||G.suit||G.wheel||G.ult<100||G.big>0||G.over)return;G.ult=0;G.big=7.5;{const h=G.set&&SETS[G.set[0]];G.form=typeof f==='number'?FORMS[f]:h?.hero?{k:h.hero,n:h.n}:FORMS[R(4)|0]}G.bigCd=0;sfx('roar');G.shake=12;puff(G.x,G.y,40,RB,380);word('變身！'+G.form.n,W/2,H*.42,42,'#ffe14d')}
+function goBig(f){if(!run||!G||G.suit||G.wheel||G.ult<100||G.big>0||G.over)return;G.ult=0;G.big=4.5;{const h=G.set&&SETS[G.set[0]];G.form=typeof f==='number'?FORMS[f]:h?.hero?{k:h.hero,n:h.n}:FORMS[R(4)|0]}G.bigCd=0;sfx('roar');G.shake=12;puff(G.x,G.y,40,RB,380);word('變身！'+G.form.n,W/2,H*.42,42,'#ffe14d')}
 /* 變成角色出戰時，平常就會用該角色的招式（比大招慢） */
 const RATE={cornBig:4.5,taiwanBig:5,steelBig:4,hammerBig:2.8};
 function roleStep(dt){const g=G,t=roleNow();if(!t||(g.rcd-=dt)>0)return;const f=g.form,c=g.bigCd,k=SETS[t].hero;g.form={k};g.bigCd=0;bigStep(0);g.rcd=g.bigCd*RATE[k];g.form=f;g.bigCd=c}
@@ -1462,7 +1462,7 @@ function step(dt){
 }
 let BA=10;/* 目前開火的怪物攻擊力 */
 function bad(k,x,y,a,v){if(G.bad.length<100)G.bad.push({atk:BA,k,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,a:0})}
-function bossAI(e,dt){const g=G,ez=mode==='easy',sp=ez?1:1.35;
+function bossAI(e,dt){const g=G,ez=mode==='easy',sp=ez?1:1.5;
  if(e.y<e.stop&&!e.dash)e.y+=70*dt;else if(e.dash>0){e.dash-=dt;if(e.dash<1.5){e.y+=(e.dash>.75?1:-1)*(H*.62)*dt/.75}if(e.dash<=0){e.dash=0;e.y=e.stop}}else{/* 四種走位：左右飄、快速折返、跳跳跳、繞圈 */
  const am=W/2-e.r-10,a=e.age,tx=W/2+[Math.sin(a*.8),Math.asin(Math.sin(a*1.5))/1.57,Math.sin(a*.6),Math.cos(a*1.1)][e.mo||0]*am;e.x+=(tx-e.x)*2*dt;e.y=e.stop+[Math.sin(a*1.5)*16,Math.sin(a*3)*8,-Math.abs(Math.sin(a*2.6))*42+20,Math.sin(a*1.1)*36][e.mo||0]}
  if(e.gust>0){e.gust-=dt;const dx=e.x-g.x,dy=e.y-g.y,q=Math.hypot(dx,dy)||1,v=(ez?85:125)*e.gd*dt;g.x=Math.max(24,Math.min(W-24,g.x+dx/q*v));g.y=Math.max(90,Math.min(H-40,g.y+dy/q*v));if(R()<.6)g.bits.push({x:g.x+R(-90,90),y:g.y+R(-120,40),vx:dx/q*330*e.gd,vy:dy/q*330*e.gd,r:3,c:'#fff',l:.4})}
@@ -1472,7 +1472,7 @@ function bossAI(e,dt){const g=G,ez=mode==='easy',sp=ez?1:1.35;
  if(e.dash||g.over||e.y<e.stop-20||(e.cd-=dt)>0)return;
  bossAct(e)}
 /* 每關 15 波：第 5 波小王、第 10 波中王、第 15 波大王，打完才過關 */
-function spawn(dt){const g=G;g.gift-=dt;if(g.gift<=0){g.gift=30;drop('gift',R(60,W-60),-40)}
+function spawn(dt){const g=G;g.gift-=dt;if(g.gift<=0){g.gift=50;drop('gift',R(60,W-60),-40)}
  if(g.wait>0){g.wait-=dt;if(g.wait<=0)nextWave();return}
  g.wT+=dt;g.spawn-=dt;
  if(g.boss){if(g.spawn<=0&&g.foes.length<15){g.spawn=[3.2,2.6,2][g.wave/5-1]||3;group(1)}return}
