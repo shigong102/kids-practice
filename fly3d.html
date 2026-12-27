@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>搞怪飛行隊 3D</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#06030f;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+  #c{display:block;width:100vw;height:100vh}
+  .ui{position:fixed;pointer-events:none;text-shadow:0 2px 8px #000a;z-index:3}
+  #back3d{position:fixed;top:10px;left:12px;z-index:5;pointer-events:auto;background:#ffffff1f;border:2px solid #ffffff44;border-radius:14px;padding:7px 12px;font-size:14px;font-weight:800;color:#fff;text-decoration:none}
+  #hpwrap{top:50px;left:12px;width:180px}
+  #hpwrap .lab{font-size:13px;font-weight:800;color:#8dffb0}
+  .bar{height:15px;border-radius:9px;background:#0008;border:2px solid #ffffff44;overflow:hidden;margin-top:3px}
+  .bar>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4fe08a,#8dffb0);transition:width .15s}
+  #progwrap{top:90px;left:12px;width:180px}
+  #progwrap .lab{font-size:12px;font-weight:700;color:#bfe0ff}
+  #progwrap .bar>i{background:linear-gradient(90deg,#5fb0ff,#bfe4ff);transition:width .3s}
+  #bosswrap{top:12px;left:50%;transform:translateX(-50%);width:300px;text-align:center;display:none}
+  #bosswrap .lab{font-size:14px;font-weight:900;color:#ff9a9a}
+  #bosswrap .bar>i{background:linear-gradient(90deg,#ff5b6e,#ff9a2e)}
+  #score{top:12px;right:14px;font-size:16px;font-weight:800;color:#ffe14d;text-align:right}
+  #wave{top:40px;right:14px;font-size:13px;font-weight:700;color:#cbd4ff;text-align:right}
+  #toast{top:36%;left:0;right:0;text-align:center;font-size:36px;font-weight:900;color:#ffe14d;opacity:0;transition:opacity .3s}
+  #hint{bottom:86px;left:0;right:0;text-align:center;font-size:12px;color:#dfe4ff}
+  #flash{position:fixed;inset:0;background:#ff2a2a;opacity:0;pointer-events:none;z-index:2;transition:opacity .1s}
+  #orbit{position:fixed;top:10px;right:14px;z-index:5;display:none;background:#ffd23c;color:#3a2a00;border:none;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:800;cursor:pointer}
+  #arms{position:fixed;bottom:14px;left:0;right:0;z-index:5;display:none;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 8px}
+  #arms .w{pointer-events:auto;cursor:pointer;background:#ffffff18;border:2px solid #ffffff33;border-radius:14px;padding:9px 12px;font-size:15px;font-weight:800;color:#fff;min-width:68px;text-align:center}
+  #arms .w.on{border-color:#ffe14d;background:#ffe14d28;box-shadow:0 0 12px #ffe14d66}
+  #arms .w.bomb{background:linear-gradient(90deg,#ff5b6e,#ff9a2e);border-color:#ffd0a0}
+  #arms .w.bomb.dead{filter:grayscale(1) brightness(.6);pointer-events:none}
+  .screen{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 35%,#2a1458cc,#06030fe6);text-align:center;padding:24px}
+  .screen h1{font-size:32px;font-weight:900;color:#ffe14d;margin:0 0 6px;letter-spacing:2px}
+  .screen h2{font-size:18px;color:#cbd4ff;margin:0 0 4px;font-weight:700}
+  .screen p{font-size:14px;color:#aeb6e0;margin:4px 0 20px;line-height:1.7}
+  .screen .tag{background:#ff5b6e;color:#fff;font-size:13px;font-weight:800;padding:4px 12px;border-radius:20px;margin-bottom:14px}
+  button{pointer-events:auto;background:#ffd23c;color:#3a2a00;border:none;border-radius:20px;padding:15px 34px;font-size:19px;font-weight:900;box-shadow:0 5px 0 #b8860b;cursor:pointer;margin:6px}
+  button:active{transform:translateY(4px);box-shadow:0 1px 0 #b8860b}
+  .pick{display:flex;gap:14px;margin:10px 0 4px}
+  .pick .k{pointer-events:auto;cursor:pointer;background:#ffffff14;border:3px solid #ffffff30;border-radius:18px;padding:12px 20px;font-size:17px;font-weight:800;color:#fff}
+  .pick .k.on{border-color:#ffe14d;background:#ffe14d22}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ffe14d;font-size:20px;font-weight:800;background:#06030f;z-index:9}
+  .hidden{display:none!important}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4CAF50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小天才練習站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">載入 3D 中…</div>
+<div id="flash"></div>
+<a id="back3d" href="spacehero.html" target="_self">← 回搞怪飛行隊</a>
+
+<div class="ui" id="hpwrap"><div class="lab">我的血量</div><div class="bar"><i id="hp"></i></div></div>
+<div class="ui" id="progwrap"><div class="lab">✈️ 飛行進度</div><div class="bar"><i id="prog" style="width:0%"></i></div></div>
+<div class="ui" id="bosswrap"><div class="lab" id="bossName">👑 大王</div><div class="bar"><i id="bhp"></i></div></div>
+<div class="ui" id="score">分數 0</div>
+<div class="ui" id="wave">第 1 關</div>
+<div class="ui" id="toast"></div>
+<div class="ui" id="hint">拖曳／方向鍵 移動　·　往上拖＝加速前進　·　自動開火</div>
+<button id="orbit">🔄 轉鏡頭</button>
+<div id="arms">
+  <div class="w on" data-wp="spread">⭐ 散彈</div>
+  <div class="w" data-wp="laser">⚡ 雷射</div>
+  <div class="w" data-wp="homing">🎯 追蹤</div>
+  <div class="w bomb" id="bombBtn">💥 大招 ×3</div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="tag">3D 版 · 測試第一關</div>
+  <h1>搞怪飛行隊 <span style="font-size:20px">3D</span></h1>
+  <h2>第一關 · 零食星球</h2>
+  <p>往前飛、打退零食小怪，再打倒「洋芋片大王」就過關！<br>拖曳移動（往上拖會加速），下面可以換武器、放大招。</p>
+  <div class="pick">
+    <div class="k on" data-who="bro">哥哥</div>
+    <div class="k" data-who="sis">妹妹</div>
+  </div>
+  <button id="startBtn">▶ 開始</button>
+</div>
+<div class="screen hidden" id="winScreen">
+  <h1>🎉 過關！</h1>
+  <h2 id="winSub">你打倒了洋芋片大王！</h2>
+  <p id="winScore">分數 0</p>
+  <p style="color:#ffd23c">這是 3D 測試第一關，其他星球還在打造中。</p>
+  <button id="winBtn">再玩一次</button>
+</div>
+<div class="screen hidden" id="loseScreen">
+  <h1 style="color:#ff6b6b">💥 被打敗了</h1>
+  <h2>再試一次就會過關！</h2>
+  <p id="loseScore">分數 0</p>
+  <button id="loseBtn">從這一關再來</button>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const COL = { jacket:'#2f6fe0', jacketD:'#1d4aa8', skin:'#ffd9b0', hair:'#2a2030', hairS:'#3a2b4a', flame:'#ff8426' };
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#140a2e');
+scene.fog = new THREE.Fog('#2a1450', 50, 140);
+const renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(0,4.5,11);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0,1.5,-4); orbit.enabled=false; orbit.enableDamping=true;
+
+scene.add(new THREE.HemisphereLight('#d6c4ff', '#3a1850', 1.0));
+const sun = new THREE.DirectionalLight('#fff3d6', 1.5);
+sun.position.set(6,14,8); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:60}); scene.add(sun);
+
+const STAR_N=700, starPos=new Float32Array(STAR_N*3);
+for(let i=0;i<STAR_N;i++){ starPos[i*3]=(Math.random()-0.5)*220; starPos[i*3+1]=Math.random()*90-6; starPos[i*3+2]=-Math.random()*260; }
+const starGeo=new THREE.BufferGeometry(); starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:'#fff',size:0.55,transparent:true,opacity:.85})); scene.add(stars);
+
+function gridTex(){ const s=256,cv=document.createElement('canvas');cv.width=cv.height=s;const x=cv.getContext('2d');
+  x.fillStyle='#2a1050';x.fillRect(0,0,s,s);x.strokeStyle='#ffffffaa';x.lineWidth=4;
+  for(let i=0;i<=4;i++){const d=i*s/4;x.beginPath();x.moveTo(d,0);x.lineTo(d,s);x.moveTo(0,d);x.lineTo(s,d);x.stroke();}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(30,60);return t; }
+const floorTex = gridTex();
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400,600),
+  new THREE.MeshStandardMaterial({map:floorTex,color:'#a858a0',roughness:.9}));
+floor.rotation.x=-Math.PI/2; floor.position.set(0,-2.4,-120); floor.receiveShadow=true; scene.add(floor);
+const planet = new THREE.Mesh(new THREE.SphereGeometry(42,48,48),
+  new THREE.MeshStandardMaterial({color:'#a8508c',roughness:.8,emissive:'#3a1030',emissiveIntensity:.3}));
+planet.position.set(40,22,-150); scene.add(planet);
+
+function faceTex(mood){ const s=128,cv=document.createElement('canvas');cv.width=cv.height=s;const x=cv.getContext('2d');
+  x.clearRect(0,0,s,s);x.fillStyle='#1a1526';const ex=mood==='mad'?20:18;
+  for(const d of[-1,1]){x.beginPath();x.ellipse(64+d*ex,54,9,12,0,0,7);x.fill();}
+  x.fillStyle='#fff';for(const d of[-1,1]){x.beginPath();x.arc(64+d*ex-3,50,3,0,7);x.fill();}
+  if(mood==='mad'){x.strokeStyle='#1a1526';x.lineWidth=6;x.lineCap='round';
+    for(const d of[-1,1]){x.beginPath();x.moveTo(64+d*ex-11,36);x.lineTo(64+d*ex+11,44);x.stroke();}}
+  x.strokeStyle='#d6336c';x.lineWidth=6;x.lineCap='round';x.beginPath();
+  if(mood==='mad'){x.moveTo(50,92);x.quadraticCurveTo(64,78,78,92);}else{x.moveTo(48,80);x.quadraticCurveTo(64,98,80,80);}
+  x.stroke();x.fillStyle='#ff8aa8aa';for(const d of[-1,1]){x.beginPath();x.ellipse(64+d*34,72,8,5,0,0,7);x.fill();}
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t; }
+function face(mood,size){ return new THREE.Mesh(new THREE.PlaneGeometry(size,size),
+  new THREE.MeshBasicMaterial({map:faceTex(mood),transparent:true})); }
+
+function buildHero(who){
+  const g=new THREE.Group();
+  const sk=new THREE.MeshStandardMaterial({color:COL.skin,roughness:.9});
+  const jk=new THREE.MeshStandardMaterial({color:COL.jacket,roughness:.55,metalness:.1});
+  const jkD=new THREE.MeshStandardMaterial({color:COL.jacketD,roughness:.5});
+  const hairMat=new THREE.MeshStandardMaterial({color:who==='sis'?COL.hairS:COL.hair,roughness:1});
+  const pack=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.8,8,14),new THREE.MeshStandardMaterial({color:'#ff5b6e',roughness:.4,metalness:.2}));
+  pack.rotation.x=Math.PI/2; pack.position.set(0,0.2,0.62); pack.castShadow=true; g.add(pack);
+  const stripe=new THREE.Mesh(new THREE.CapsuleGeometry(0.14,0.8,6,10),new THREE.MeshStandardMaterial({color:'#fff',roughness:.5}));
+  stripe.rotation.x=Math.PI/2; stripe.position.set(0,0.52,0.62); g.add(stripe);
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.6,22,18),jk); body.scale.set(1,1.15,0.95); body.position.set(0,0.5,0); body.castShadow=true; g.add(body);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.4,0.1,10,22),jkD); collar.position.set(0,1.0,0); collar.rotation.x=Math.PI/2; g.add(collar);
+  for(const s of[-1,1]){ const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.15,0.42,6,10),jk); arm.position.set(s*0.58,0.55,0.08); arm.rotation.z=s*1.0; arm.castShadow=true; g.add(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,12),sk); hand.position.set(s*0.84,0.8,0.08); g.add(hand); }
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.52,26,26),sk); head.position.set(0,1.34,0); g.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(0.56,26,26,0,Math.PI*2,0,Math.PI*0.80),hairMat); hair.position.set(0,1.36,0); g.add(hair);
+  const nape=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,20,0,Math.PI*2,Math.PI*0.42,Math.PI*0.32),hairMat); nape.position.set(0,1.28,-0.12); g.add(nape);
+  if(who==='sis'){ for(const s of[-1,1]){ const pt=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,14),hairMat); pt.position.set(s*0.56,1.24,-0.04); g.add(pt);
+    const tie=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.055,8,16),new THREE.MeshStandardMaterial({color:'#ff6ba0'})); tie.position.set(s*0.52,1.44,0.02); tie.rotation.y=Math.PI/2; g.add(tie);} }
+  const f=face('happy',0.92); f.position.set(0,1.3,-0.5); f.rotation.y=Math.PI; g.add(f);
+  for(const s of[-1,1]){ const fin=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.4,0.7),jkD); fin.position.set(s*0.42,0.18,0.62); fin.rotation.z=s*0.4; g.add(fin); }
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.05,12),new THREE.MeshBasicMaterial({color:COL.flame}));
+  flame.rotation.x=-Math.PI/2; flame.position.set(0,0.2,1.45); g.add(flame); g.userData.flame=flame;
+  g.scale.setScalar(0.85); return g;
+}
+let hero=null;
+
+// ===== 關卡 1：零食星球 =====
+function jelly(){ const g=new THREE.Group(); const c=Math.random()<.5?'#ff5b7e':'#5fd0a0';
+  const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.85,1),
+    new THREE.MeshPhysicalMaterial({color:c,roughness:.15,transmission:.4,transparent:true,opacity:.92})); b.scale.set(1.1,0.9,1.1); b.castShadow=true; g.add(b);
+  const f=face('mad',0.9); f.position.set(0,0.05,0.8); g.add(f); g.userData.base=b; return g; }
+function chip(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.9,18,12),new THREE.MeshStandardMaterial({color:'#ffd45a',roughness:.6}));
+  b.scale.set(1.15,1,0.32); b.rotation.x=0.5; b.castShadow=true; g.add(b);
+  const f=face('mad',0.85); f.position.set(0,0.05,0.4); g.add(f); g.userData.base=b; return g; }
+function cookie(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,0.4,20),new THREE.MeshStandardMaterial({color:'#d59a54',roughness:.9}));
+  b.rotation.x=Math.PI/2; b.castShadow=true; g.add(b);
+  for(const[x,y]of[[-.4,-.3],[.35,-.4],[.45,.2],[-.45,.25],[.05,.45]]){ const ch=new THREE.Mesh(new THREE.SphereGeometry(0.11,8,8),
+    new THREE.MeshStandardMaterial({color:'#5a3018'})); ch.position.set(x,y,0.22); g.add(ch);}
+  const f=face('mad',0.8); f.position.set(0,0,0.25); g.add(f); g.userData.base=b; return g; }
+function buildChipKing(){ const g=new THREE.Group();
+  const bag=new THREE.Mesh(new THREE.CapsuleGeometry(1.5,1.6,8,18),new THREE.MeshStandardMaterial({color:'#ff9a2e',roughness:.6}));
+  bag.scale.set(1.1,1.1,0.8); bag.castShadow=true; g.add(bag);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,1.1,20,1,true),new THREE.MeshStandardMaterial({color:'#e8303c',side:THREE.DoubleSide,roughness:.5}));
+  band.position.y=-0.3; band.scale.set(1.1,1,0.82); g.add(band);
+  for(let i=0;i<7;i++){ const s=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.5,4),new THREE.MeshStandardMaterial({color:'#ffd23c'}));
+    s.position.set(-1.3+i*0.43,1.5,0); s.rotation.y=Math.PI/4; g.add(s); }
+  const f=face('mad',2.0); f.position.set(0,0.2,1.15); g.add(f); g.userData.base=bag; return g; }
+
+// ===== 關卡 2：醫院星球 =====
+function spikesAround(g,r,n,size,color){ const m=new THREE.MeshStandardMaterial({color,roughness:.6});
+  for(let i=0;i<n;i++){ const s=new THREE.Mesh(new THREE.ConeGeometry(size*0.4,size,6),m);
+    const ph=Math.random()*Math.PI*2, th=Math.acos(2*Math.random()-1), dir=new THREE.Vector3().setFromSphericalCoords(1,th,ph);
+    s.position.copy(dir.clone().multiplyScalar(r)); s.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); g.add(s);} }
+function pill(){ const g=new THREE.Group(); const c=Math.random()<.5?'#ff5b6e':'#5f9bff';
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.7,8,14),new THREE.MeshStandardMaterial({color:c,roughness:.4})); body.rotation.z=Math.PI/2; body.castShadow=true; g.add(body);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(0.44,0.44,0.16,16),new THREE.MeshStandardMaterial({color:'#fff',roughness:.5})); band.rotation.z=Math.PI/2; g.add(band);
+  const f=face('mad',0.8); f.position.set(0,0.12,0.5); g.add(f); g.userData.base=body; return g; }
+function germ(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.IcosahedronGeometry(0.62,1),new THREE.MeshStandardMaterial({color:'#8fd14f',roughness:.6})); b.castShadow=true; g.add(b);
+  spikesAround(g,0.68,10,0.3,'#6fae3a');
+  const f=face('mad',0.85); f.position.set(0,0,0.72); g.add(f); g.userData.base=b; return g; }
+function syringe(){ const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.0,14),new THREE.MeshPhysicalMaterial({color:'#bfe4ff',roughness:.1,transmission:.4,transparent:true,opacity:.9})); body.rotation.z=Math.PI/2; g.add(body);
+  const liquid=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.6,12),new THREE.MeshStandardMaterial({color:'#ff6b9a'})); liquid.rotation.z=Math.PI/2; liquid.position.x=0.1; liquid.castShadow=true; g.add(liquid);
+  const needle=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.5,8),new THREE.MeshStandardMaterial({color:'#cfd6de',metalness:.6,roughness:.3})); needle.rotation.z=-Math.PI/2; needle.position.x=-0.78; g.add(needle);
+  const f=face('mad',0.6); f.position.set(0.1,0.1,0.34); g.add(f); g.userData.base=liquid; return g; }
+function buildGermKing(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.IcosahedronGeometry(1.6,1),new THREE.MeshStandardMaterial({color:'#7bc043',roughness:.5,emissive:'#223a0e',emissiveIntensity:.3})); b.castShadow=true; g.add(b);
+  spikesAround(g,1.72,18,0.65,'#5a9a2a');
+  const f=face('mad',2.0); f.position.set(0,0.1,1.55); g.add(f); g.userData.base=b; return g; }
+
+// ===== 關卡 3：廁所星球 =====
+function poop(){ const g=new THREE.Group(); const m=new THREE.MeshStandardMaterial({color:'#7a4a28',roughness:.85});
+  for(const[r,y]of[[0.6,-0.3],[0.45,0.12],[0.3,0.44]]){ const s=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),m); s.scale.y=0.72; s.position.y=y; s.castShadow=true; g.add(s);}
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.3,10),m); tip.position.y=0.74; g.add(tip);
+  const f=face('mad',0.7); f.position.set(0,0.05,0.5); g.add(f); g.userData.base=g.children[0]; return g; }
+function roll(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.7,20),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.95})); b.rotation.x=Math.PI/2; b.castShadow=true; g.add(b);
+  const hole=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.1,10,18),new THREE.MeshStandardMaterial({color:'#d8d0c0'})); hole.position.z=0.36; g.add(hole);
+  const f=face('mad',0.7); f.position.set(0,0.12,0.5); g.add(f); g.userData.base=b; return g; }
+function bubble(){ const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.7,20,16),new THREE.MeshPhysicalMaterial({color:'#bfe9ff',roughness:0,transmission:.7,transparent:true,opacity:.6,metalness:.1})); b.castShadow=true; g.add(b);
+  const f=face('mad',0.8); f.position.set(0,0,0.68); g.add(f); g.userData.base=b; return g; }
+function buildPottyKing(){ const g=new THREE.Group(); const w=new THREE.MeshStandardMaterial({color:'#f2f2f7',roughness:.3,emissive:'#333',emissiveIntensity:0});
+  const bowl=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.0,1.3,22),w); bowl.castShadow=true; g.add(bowl);
+  const seat=new THREE.Mesh(new THREE.TorusGeometry(1.2,0.3,12,26),w); seat.rotation.x=Math.PI/2; seat.position.y=0.7; g.add(seat);
+  const tank=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.3,0.6),w); tank.position.set(0,0.9,-1.15); g.add(tank);
+  for(let i=0;i<8;i++){ const c=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.42,4),new THREE.MeshStandardMaterial({color:'#ffd23c',metalness:.4,roughness:.3}));
+    const a=i/8*Math.PI*2; c.position.set(Math.cos(a)*1.2,1.75,Math.sin(a)*1.2); g.add(c);}
+  const f=face('mad',1.7); f.position.set(0,0.1,1.05); g.add(f); g.userData.base=bowl; return g; }
+
+// 測試只做第一個星球；其餘星球的怪物/大王函式已備好，之後要擴充只要把它們加進這個陣列即可。
+const LEVELS=[
+  {name:'零食星球', floor:'#a858a0', planet:'#a8508c',
+   foes:[{make:jelly,hp:1},{make:chip,hp:1},{make:cookie,hp:2}],
+   boss:{make:buildChipKing,name:'洋芋片大王',hp:55}},
+];
+
+let scenery=[];
+function spawnScenery(){
+  if(Math.random()<0.45){
+    const col=['#ff6ba0','#5fd0ff','#ffd23c','#8dffb0'][Math.floor(Math.random()*4)];
+    const r=new THREE.Mesh(new THREE.TorusGeometry(2.8+Math.random()*1.5,0.16,10,30),
+      new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.5,roughness:.4}));
+    r.position.set((Math.random()-0.5)*6, 2+Math.random()*2.5, -95); r.userData.spin=(Math.random()-0.5)*2; scenery.push(r); scene.add(r);
+  } else {
+    const s=0.6+Math.random()*1.1;
+    const a=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),new THREE.MeshStandardMaterial({color:['#c86a3a','#a8508c','#6a5acd'][Math.floor(Math.random()*3)],roughness:.95}));
+    a.position.set((Math.random()<.5?-1:1)*(7+Math.random()*5), -1+Math.random()*7, -95); a.userData.spin=(Math.random()-0.5)*3; scenery.push(a); scene.add(a);
+  }
+}
+
+let enemies=[], bullets=[], bad=[], puffs=[], boss=null, laserBeam=null;
+let state='start', who='bro', hp=100, score=0, shootCD=0, weapon='spread', bombs=3, levelIdx=0;
+let phase=0, spawnTimer=0, spawnedThisWave=0, bossShootCD=2, sceneTimer=0, forwardBoost=0;
+const NWAVE=3;
+
+function setHP(){ $('hp').style.width=Math.max(0,hp)+'%'; }
+function setBHP(){ if(boss) $('bhp').style.width=Math.max(0,boss.userData.hp/boss.userData.max*100)+'%'; }
+function setProg(){ $('prog').style.width=Math.min(100,(phase/(NWAVE+1))*100)+'%'; }
+function scoreUI(){ $('score').textContent='分數 '+score; }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.opacity=0,1100); }
+function flash(){ const f=$('flash'); f.style.opacity=.5; setTimeout(()=>f.style.opacity=0,100); }
+
+function spawnSnack(){ const foes=LEVELS[levelIdx].foes, d=foes[Math.floor(Math.random()*foes.length)]; const e=d.make();
+  e.position.set((Math.random()-0.5)*11, 0.5+Math.random()*3.5, -72-Math.random()*20);
+  e.userData={hp:d.hp, vx:(Math.random()-0.5)*2.4, ph:Math.random()*6, sp:9+Math.random()*4, hit:0, base:e.userData.base};
+  scene.add(e); enemies.push(e); }
+function spawnBoss(){ const B=LEVELS[levelIdx].boss; boss=B.make(); boss.position.set(0,2.6,-46);
+  boss.userData={hp:B.hp,max:B.hp,hit:0,base:boss.userData.base};
+  scene.add(boss); $('bossName').textContent='👑 '+B.name; $('bosswrap').style.display='block'; $('progwrap').classList.add('hidden'); setBHP(); toast('⚠️ '+B.name+' 來了！'); }
+
+const WCOL={spread:'#ffe14d',homing:'#ff7ad0'};
+function shoot(){ if(state!=='play'||weapon==='laser'||shootCD>0)return;
+  if(weapon==='spread'){ shootCD=0.17;
+    for(const vx of [-4,0,4]){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,10),new THREE.MeshBasicMaterial({color:WCOL.spread}));
+      b.position.copy(hero.position).add(new THREE.Vector3(vx*0.08,0.1,-1.4)); b.userData={vel:new THREE.Vector3(vx,0,-60),dmg:1}; scene.add(b); bullets.push(b); } }
+  else if(weapon==='homing'){ shootCD=0.22;
+    const b=new THREE.Mesh(new THREE.SphereGeometry(0.26,12,12),new THREE.MeshBasicMaterial({color:WCOL.homing}));
+    b.position.copy(hero.position).add(new THREE.Vector3(0,0.1,-1.4)); b.add(new THREE.PointLight(WCOL.homing,1,6));
+    b.userData={vel:new THREE.Vector3(0,0,-42),dmg:1,homing:true}; scene.add(b); bullets.push(b); } }
+function nearestTarget(p){ let best=null,bd=1e9; for(const e of enemies){ const d=p.distanceTo(e.position); if(e.position.z<p.z&&d<bd){bd=d;best=e;} }
+  if(boss&&boss.position.z<p.z){ const d=p.distanceTo(boss.position); if(d<bd+6){best=boss;} } return best; }
+function bomb(){ if(bombs<=0||state!=='play')return; bombs--; $('bombBtn').textContent='💥 大招 ×'+bombs; if(bombs<=0)$('bombBtn').classList.add('dead');
+  toast('💥 大絕招！'); flash();
+  for(const e of enemies){ puff(e.position,'#ffe14d'); score+=10; } enemies.length=0; scoreUI();
+  for(const b of bad){ scene.remove(b);} bad.length=0;
+  if(boss){ boss.userData.hp-=18; boss.userData.hit=0.2; setBHP(); puff(boss.position,'#ff9a2e'); if(boss.userData.hp<=0) bossDown(); } }
+function badBullet(x,y,z){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,10),new THREE.MeshBasicMaterial({color:'#ff5b6e'}));
+  b.position.set(x,y,z); b.add(new THREE.PointLight('#ff5b6e',1,6)); scene.add(b); bad.push(b); }
+function puff(pos,color){ for(let i=0;i<16;i++){ const p=new THREE.Mesh(new THREE.SphereGeometry(0.16,6,6),new THREE.MeshBasicMaterial({color}));
+  p.position.copy(pos); p.userData={v:new THREE.Vector3((Math.random()-0.5)*10,(Math.random()-0.5)*10,(Math.random()-0.5)*10),life:0.6};
+  scene.add(p); puffs.push(p);} }
+
+function ensureLaser(){ if(laserBeam)return; laserBeam=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,100,10),
+  new THREE.MeshBasicMaterial({color:'#5fe8ff',transparent:true,opacity:.75,blending:THREE.AdditiveBlending}));
+  laserBeam.rotation.x=Math.PI/2; laserBeam.visible=false; scene.add(laserBeam); }
+
+function clearField(){ for(const a of[enemies,bullets,bad,puffs,scenery]){ for(const o of a) scene.remove(o); a.length=0; }
+  if(boss){scene.remove(boss);boss=null;} if(laserBeam)laserBeam.visible=false; $('bosswrap').style.display='none'; }
+
+function setWeapon(w){ weapon=w; document.querySelectorAll('#arms .w[data-wp]').forEach(b=>b.classList.toggle('on',b.dataset.wp===w)); if(laserBeam)laserBeam.visible=(w==='laser'); }
+
+function loadLevel(){ const L=LEVELS[levelIdx]; clearField();
+  floor.material.color.set(L.floor); planet.material.color.set(L.planet);
+  hp=100; setHP(); bombs=3; $('bombBtn').textContent='💥 大招 ×3'; $('bombBtn').classList.remove('dead');
+  phase=0; spawnedThisWave=0; spawnTimer=0.5; setProg(); $('progwrap').classList.remove('hidden');
+  setWeapon('spread'); $('wave').textContent='第 '+(levelIdx+1)+' 關／共 '+LEVELS.length+'　'+L.name;
+  toast(L.name); state='play'; }
+function startGame(){ if(hero){scene.remove(hero);} hero=buildHero(who); hero.position.set(0,1.2,2); scene.add(hero); ensureLaser();
+  score=0; scoreUI(); levelIdx=0; forwardBoost=0;
+  $('orbit').style.display='block'; $('arms').style.display='flex';
+  $('startScreen').classList.add('hidden'); $('winScreen').classList.add('hidden'); $('loseScreen').classList.add('hidden');
+  target.x=0; target.y=1.2; loadLevel(); }
+function bossDown(){ score+=200; scoreUI(); if(boss){ puff(boss.position,'#ffe14d'); puff(boss.position,'#ff9a2e'); scene.remove(boss); boss=null; }
+  if(levelIdx<LEVELS.length-1){ levelIdx++; state='between'; toast('🎉 過關！下一站：'+LEVELS[levelIdx].name);
+    setTimeout(()=>{ if(state==='between') loadLevel(); }, 1600); }
+  else winAll(); }
+function winAll(){ state='win'; $('winSub').textContent='你打倒了'+LEVELS[LEVELS.length-1].boss.name+'！'; $('winScore').textContent='分數 '+score; $('winScreen').classList.remove('hidden'); $('orbit').style.display='none'; $('arms').style.display='none'; }
+function lose(){ state='lose'; $('loseScore').textContent='分數 '+score; $('loseScreen').classList.remove('hidden'); $('orbit').style.display='none'; $('arms').style.display='none'; }
+
+const target={x:0,y:1.2}, keys={};
+addEventListener('keydown',e=>{keys[e.code]=1; if(e.code==='Digit1')setWeapon('spread'); if(e.code==='Digit2')setWeapon('laser'); if(e.code==='Digit3')setWeapon('homing'); if(e.code==='KeyB')bomb();});
+addEventListener('keyup',e=>keys[e.code]=0);
+let dragging=false;
+function toWorld(cx,cy){ const ny=(0.5-cy/innerHeight); target.x=THREE.MathUtils.clamp((cx/innerWidth-0.5)*16,-7,7); target.y=THREE.MathUtils.clamp(ny*9+2,0,7.5);
+  if(ny>0.22) forwardBoost=Math.min(1,(ny-0.22)*2.5); else forwardBoost=0; }
+renderer.domElement.addEventListener('pointerdown',e=>{ if(orbit.enabled)return; dragging=true; toWorld(e.clientX,e.clientY); });
+renderer.domElement.addEventListener('pointermove',e=>{ if(dragging&&!orbit.enabled) toWorld(e.clientX,e.clientY); });
+addEventListener('pointerup',()=>{dragging=false; forwardBoost=0;});
+document.querySelectorAll('.pick .k').forEach(k=>k.onclick=()=>{ who=k.dataset.who; document.querySelectorAll('.pick .k').forEach(x=>x.classList.toggle('on',x===k)); });
+document.querySelectorAll('#arms .w[data-wp]').forEach(b=>b.onclick=()=>setWeapon(b.dataset.wp));
+$('bombBtn').onclick=bomb;
+$('startBtn').onclick=startGame; $('winBtn').onclick=startGame; $('loseBtn').onclick=loadLevel;
+$('orbit').onclick=function(){ orbit.enabled=!orbit.enabled; this.textContent=orbit.enabled?'🎮 回視角':'🔄 轉鏡頭';
+  if(orbit.enabled) orbit.target.set(hero.position.x,hero.position.y,hero.position.z-4); };
+
+function resize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+addEventListener('resize',resize); resize(); $('load').remove();
+
+const clock=new THREE.Clock();
+function tick(){
+  const dt=Math.min(0.05,clock.getDelta()), t=clock.elapsedTime;
+  const spd=1+forwardBoost*2.2;
+  floorTex.offset.y-=dt*0.6*spd; planet.rotation.y+=dt*0.03;
+  const sp=stars.geometry.attributes.position.array;
+  for(let i=0;i<STAR_N;i++){ sp[i*3+2]+=dt*(30+60*forwardBoost); if(sp[i*3+2]>18){ sp[i*3+2]-=280; sp[i*3]=(Math.random()-0.5)*220; sp[i*3+1]=Math.random()*90-6; } }
+  stars.geometry.attributes.position.needsUpdate=true;
+
+  if(state==='play'){
+    if(keys['ArrowLeft']||keys['KeyA']) target.x-=dt*10;
+    if(keys['ArrowRight']||keys['KeyD']) target.x+=dt*10;
+    if(keys['ArrowUp']||keys['KeyW']){ target.y+=dt*8; forwardBoost=Math.min(1,forwardBoost+dt*2); }
+    if(keys['ArrowDown']||keys['KeyS']) target.y-=dt*8;
+    if(!keys['ArrowUp']&&!keys['KeyW']&&!dragging) forwardBoost=Math.max(0,forwardBoost-dt*2);
+    target.x=THREE.MathUtils.clamp(target.x,-7,7); target.y=THREE.MathUtils.clamp(target.y,0,7.5);
+    hero.position.x+=(target.x-hero.position.x)*Math.min(1,dt*8);
+    hero.position.y+=(target.y-hero.position.y)*Math.min(1,dt*8);
+    hero.rotation.z=(target.x-hero.position.x)*-0.12; hero.rotation.x=(target.y-hero.position.y)*0.1 - forwardBoost*0.25;
+    hero.userData.flame.scale.set(1,1,1+forwardBoost*1.6); hero.userData.flame.scale.multiplyScalar(0.8+Math.sin(t*30)*0.25);
+    shootCD-=dt; if(weapon!=='laser'){ if(shootCD<=0) shoot(); }
+
+    spawnTimer-=dt;
+    if(phase<NWAVE){
+      const n=5+phase;
+      if(spawnedThisWave<n && spawnTimer<=0){ spawnSnack(); spawnedThisWave++; spawnTimer=0.7; }
+      if(spawnedThisWave>=n && enemies.length===0){ phase++; spawnedThisWave=0; spawnTimer=0.6; setProg();
+        if(phase<NWAVE) toast('第 '+(phase+1)+' 波'); else spawnBoss(); }
+    } else if(boss){
+      bossShootCD-=dt;
+      if(bossShootCD<=0){ bossShootCD=1.9; for(const dx of[-2,0,2]) badBullet(boss.position.x+dx,boss.position.y,boss.position.z+1.5); }
+    }
+    sceneTimer-=dt; if(sceneTimer<=0){ spawnScenery(); sceneTimer=0.55; }
+  } else if(hero){ hero.userData.flame.scale.setScalar(0.8+Math.sin(t*30)*0.25); }
+
+  for(let i=scenery.length-1;i>=0;i--){ const o=scenery[i]; o.position.z+=dt*(24+40*forwardBoost); o.rotation.z+=o.userData.spin*dt; o.rotation.x+=o.userData.spin*dt*0.5;
+    if(o.position.z>16){ scene.remove(o); scenery.splice(i,1); } }
+
+  if(!orbit.enabled && hero){ camera.position.lerp(new THREE.Vector3(hero.position.x*0.5+2.2,hero.position.y+3.5,9.4-forwardBoost*1.5),Math.min(1,dt*4));
+    camera.lookAt(hero.position.x*0.3,hero.position.y+0.7,hero.position.z-7);
+  } else if(orbit.enabled) orbit.update();
+
+  if(laserBeam){ const on=(state==='play'&&weapon==='laser'); laserBeam.visible=on;
+    if(on){ laserBeam.position.set(hero.position.x,hero.position.y+0.1,hero.position.z-51.5); laserBeam.material.opacity=0.55+Math.random()*0.25;
+      for(let j=enemies.length-1;j>=0;j--){ const e=enemies[j]; if(Math.abs(e.position.x-hero.position.x)<1.0 && e.position.z<hero.position.z){ e.userData.hp-=8*dt; e.userData.hit=0.1;
+        if(e.userData.hp<=0){ puff(e.position,'#5fe8ff'); scene.remove(e); enemies.splice(j,1); score+=10; scoreUI(); } } }
+      if(boss && Math.abs(boss.position.x-hero.position.x)<1.6){ boss.userData.hp-=22*dt; boss.userData.hit=0.1; setBHP(); if(boss.userData.hp<=0) bossDown(); } } }
+
+  for(let i=enemies.length-1;i>=0;i--){ const e=enemies[i],u=e.userData;
+    e.position.z+=u.sp*dt*spd; e.position.x+=Math.sin(t*2+u.ph)*u.vx*dt*4; e.rotation.y+=dt*1.5;
+    if(u.hit>0){u.hit-=dt; u.base.material.emissiveIntensity=0.8;} else u.base.material.emissiveIntensity=0;
+    if(state==='play' && hero && e.position.z>hero.position.z+0.3){
+      const dx=e.position.x-hero.position.x, dy=e.position.y-hero.position.y;
+      if(Math.abs(dx)<1.4 && Math.abs(dy)<1.5){ hp-=6; setHP(); flash(); puff(e.position,'#ff5b6e'); }
+      scene.remove(e); enemies.splice(i,1); if(hp<=0) lose(); continue; }
+    if(e.position.z>13){ scene.remove(e); enemies.splice(i,1); } }
+
+  if(boss && state==='play'){ const u=boss.userData;
+    boss.position.x=Math.sin(t*0.8)*4.5; boss.position.y=2.6+Math.sin(t*1.5)*0.4; boss.rotation.y=Math.sin(t*0.8)*0.3;
+    if(u.hit>0){u.hit-=dt; u.base.material.emissive=new THREE.Color('#ff5555'); u.base.material.emissiveIntensity=0.7;} else u.base.material.emissiveIntensity=0; }
+
+  for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i],u=b.userData;
+    if(u.homing){ const tg=nearestTarget(b.position); if(tg){ const dir=tg.position.clone().sub(b.position).normalize().multiplyScalar(42); u.vel.lerp(dir,Math.min(1,dt*4)); } }
+    b.position.addScaledVector(u.vel,dt); let gone=false;
+    for(let j=enemies.length-1;j>=0;j--){ const e=enemies[j];
+      if(b.position.distanceTo(e.position)<1.3){ gone=true; e.userData.hp-=u.dmg; e.userData.hit=0.1;
+        if(e.userData.hp<=0){ puff(e.position,'#ffd23c'); scene.remove(e); enemies.splice(j,1); score+=10; scoreUI(); } break; } }
+    if(!gone && boss && b.position.distanceTo(boss.position)<2.3){ gone=true; boss.userData.hp-=2*u.dmg; boss.userData.hit=0.08; setBHP(); puff(b.position,'#ffd23c'); if(boss.userData.hp<=0) bossDown(); }
+    if(gone||b.position.z<-95||b.position.z>16){ scene.remove(b); bullets.splice(i,1); } }
+
+  for(let i=bad.length-1;i>=0;i--){ const b=bad[i]; b.position.z+=16*dt;
+    if(state==='play'&&hero&&b.position.distanceTo(hero.position)<1.1){ hp-=8; setHP(); flash(); scene.remove(b); bad.splice(i,1); if(hp<=0) lose(); continue; }
+    if(b.position.z>13){ scene.remove(b); bad.splice(i,1); } }
+
+  for(let i=puffs.length-1;i>=0;i--){ const p=puffs[i],u=p.userData; p.position.addScaledVector(u.v,dt); u.v.multiplyScalar(0.92); u.life-=dt; p.scale.multiplyScalar(0.94);
+    if(u.life<=0){ scene.remove(p); puffs.splice(i,1); } }
+
+  renderer.render(scene,camera); requestAnimationFrame(tick);
+}
+setHP(); tick();
+</script>
+</body>
+</html>
