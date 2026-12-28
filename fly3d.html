@@ -16,15 +16,18 @@
   #progwrap{top:90px;left:12px;width:180px}
   #progwrap .lab{font-size:12px;font-weight:700;color:#bfe0ff}
   #progwrap .bar>i{background:linear-gradient(90deg,#5fb0ff,#bfe4ff);transition:width .3s}
-  #bosswrap{top:12px;left:50%;transform:translateX(-50%);width:300px;text-align:center;display:none}
+  #bosswrap{top:134px;left:50%;transform:translateX(-50%);width:300px;text-align:center;display:none}
   #bosswrap .lab{font-size:14px;font-weight:900;color:#ff9a9a}
   #bosswrap .bar>i{background:linear-gradient(90deg,#ff5b6e,#ff9a2e)}
-  #score{top:12px;right:14px;font-size:16px;font-weight:800;color:#ffe14d;text-align:right}
-  #wave{top:40px;right:14px;font-size:13px;font-weight:700;color:#cbd4ff;text-align:right}
+  #score{top:56px;right:14px;font-size:16px;font-weight:800;color:#ffe14d;text-align:right}
+  #wave{top:80px;right:14px;font-size:13px;font-weight:700;color:#cbd4ff;text-align:right}
   #toast{top:36%;left:0;right:0;text-align:center;font-size:36px;font-weight:900;color:#ffe14d;opacity:0;transition:opacity .3s}
   #hint{bottom:86px;left:0;right:0;text-align:center;font-size:12px;color:#dfe4ff}
   #flash{position:fixed;inset:0;background:#ff2a2a;opacity:0;pointer-events:none;z-index:2;transition:opacity .1s}
-  #orbit{position:fixed;top:10px;right:14px;z-index:5;display:none;background:#ffd23c;color:#3a2a00;border:none;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:800;cursor:pointer}
+  #pause3d,#pauseLow{position:fixed;z-index:9;display:none;box-sizing:border-box;margin:0!important;padding:0!important;min-width:0!important;border:none;background:#fff;color:#3a2a6a;font-weight:900;line-height:1!important;text-align:center;cursor:pointer;box-shadow:none!important}
+  #pause3d{top:10px;right:12px;width:44px;height:40px;border-radius:14px;font-size:16px!important}
+  #pauseLow{left:12px;bottom:128px;width:64px;height:64px;border-radius:50%;font-size:22px!important;opacity:.8}
+  #orbit{position:fixed;top:10px;right:64px;z-index:5;display:none;background:#ffd23c;color:#3a2a00;border:none;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:800;cursor:pointer}
   #arms{position:fixed;bottom:14px;left:0;right:0;z-index:5;display:none;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 8px}
   #arms .w{pointer-events:auto;cursor:pointer;background:#ffffff18;border:2px solid #ffffff33;border-radius:14px;padding:9px 12px;font-size:15px;font-weight:800;color:#fff;min-width:68px;text-align:center}
   #arms .w.on{border-color:#ffe14d;background:#ffe14d28;box-shadow:0 0 12px #ffe14d66}
@@ -67,6 +70,14 @@
 <div class="ui" id="wave">第 1 關</div>
 <div class="ui" id="toast"></div>
 <div class="ui" id="hint">拖曳／方向鍵 移動　·　往上拖＝加速前進　·　自動開火</div>
+<button id="pause3d" aria-label="暫停">❚❚</button>
+<button id="pauseLow" aria-label="暫停">❚❚</button>
+<div class="screen hidden" id="pauseScreen">
+  <h1>⏸ 暫停中</h1>
+  <p>休息一下，準備好再出發！</p>
+  <button id="goOn">繼續玩</button>
+  <button id="again3d">從頭玩</button>
+</div>
 <button id="orbit">🔄 轉鏡頭</button>
 <div id="arms">
   <div class="w on" data-wp="spread">⭐ 散彈</div>
@@ -257,7 +268,7 @@ function buildPottyKing(){ const g=new THREE.Group(); const w=new THREE.MeshStan
 const LEVELS=[
   {name:'零食星球', floor:'#a858a0', planet:'#a8508c',
    foes:[{make:jelly,hp:1},{make:chip,hp:1},{make:cookie,hp:2}],
-   boss:{make:buildChipKing,name:'洋芋片大王',hp:55}},
+   boss:{make:buildChipKing,name:'洋芋片大王',hp:420}},
 ];
 
 let scenery=[];
@@ -277,7 +288,7 @@ function spawnScenery(){
 let enemies=[], bullets=[], bad=[], puffs=[], boss=null, laserBeam=null;
 let state='start', who='bro', hp=100, score=0, shootCD=0, weapon='spread', bombs=3, levelIdx=0;
 let phase=0, spawnTimer=0, spawnedThisWave=0, bossShootCD=2, sceneTimer=0, forwardBoost=0;
-const NWAVE=3;
+const NWAVE=5, SEE=-38; // SEE：怪物飛到這麼近（看得清楚）才會被打到
 
 function setHP(){ $('hp').style.width=Math.max(0,hp)+'%'; }
 function setBHP(){ if(boss) $('bhp').style.width=Math.max(0,boss.userData.hp/boss.userData.max*100)+'%'; }
@@ -287,7 +298,7 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; c
 function flash(){ const f=$('flash'); f.style.opacity=.5; setTimeout(()=>f.style.opacity=0,100); }
 
 function spawnSnack(){ const foes=LEVELS[levelIdx].foes, d=foes[Math.floor(Math.random()*foes.length)]; const e=d.make();
-  e.position.set((Math.random()-0.5)*11, 0.5+Math.random()*3.5, -72-Math.random()*20);
+  e.position.set((Math.random()-0.5)*11, 0.5+Math.random()*3.5, -46-Math.random()*12);
   e.userData={hp:d.hp, vx:(Math.random()-0.5)*2.4, ph:Math.random()*6, sp:9+Math.random()*4, hit:0, base:e.userData.base};
   scene.add(e); enemies.push(e); }
 function spawnBoss(){ const B=LEVELS[levelIdx].boss; boss=B.make(); boss.position.set(0,2.6,-46);
@@ -303,11 +314,11 @@ function shoot(){ if(state!=='play'||weapon==='laser'||shootCD>0)return;
     const b=new THREE.Mesh(new THREE.SphereGeometry(0.26,12,12),new THREE.MeshBasicMaterial({color:WCOL.homing}));
     b.position.copy(hero.position).add(new THREE.Vector3(0,0.1,-1.4)); b.add(new THREE.PointLight(WCOL.homing,1,6));
     b.userData={vel:new THREE.Vector3(0,0,-42),dmg:1,homing:true}; scene.add(b); bullets.push(b); } }
-function nearestTarget(p){ let best=null,bd=1e9; for(const e of enemies){ const d=p.distanceTo(e.position); if(e.position.z<p.z&&d<bd){bd=d;best=e;} }
+function nearestTarget(p){ let best=null,bd=1e9; for(const e of enemies){ const d=p.distanceTo(e.position); if(e.position.z>SEE&&e.position.z<p.z&&d<bd){bd=d;best=e;} }
   if(boss&&boss.position.z<p.z){ const d=p.distanceTo(boss.position); if(d<bd+6){best=boss;} } return best; }
 function bomb(){ if(bombs<=0||state!=='play')return; bombs--; $('bombBtn').textContent='💥 大招 ×'+bombs; if(bombs<=0)$('bombBtn').classList.add('dead');
   toast('💥 大絕招！'); flash();
-  for(const e of enemies){ puff(e.position,'#ffe14d'); score+=10; } enemies.length=0; scoreUI();
+  for(const e of enemies){ puff(e.position,'#ffe14d'); scene.remove(e); score+=10; } enemies.length=0; scoreUI();
   for(const b of bad){ scene.remove(b);} bad.length=0;
   if(boss){ boss.userData.hp-=18; boss.userData.hit=0.2; setBHP(); puff(boss.position,'#ff9a2e'); if(boss.userData.hp<=0) bossDown(); } }
 function badBullet(x,y,z){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,10),new THREE.MeshBasicMaterial({color:'#ff5b6e'}));
@@ -325,7 +336,7 @@ function clearField(){ for(const a of[enemies,bullets,bad,puffs,scenery]){ for(c
 
 function setWeapon(w){ weapon=w; document.querySelectorAll('#arms .w[data-wp]').forEach(b=>b.classList.toggle('on',b.dataset.wp===w)); if(laserBeam)laserBeam.visible=(w==='laser'); }
 
-function loadLevel(){ const L=LEVELS[levelIdx]; clearField();
+function loadLevel(){ const L=LEVELS[levelIdx]; clearField(); $('pause3d').style.display=$('pauseLow').style.display='block'; $('loseScreen').classList.add('hidden'); $('orbit').style.display='block'; $('arms').style.display='flex';
   floor.material.color.set(L.floor); planet.material.color.set(L.planet);
   hp=100; setHP(); bombs=3; $('bombBtn').textContent='💥 大招 ×3'; $('bombBtn').classList.remove('dead');
   phase=0; spawnedThisWave=0; spawnTimer=0.5; setProg(); $('progwrap').classList.remove('hidden');
@@ -333,15 +344,15 @@ function loadLevel(){ const L=LEVELS[levelIdx]; clearField();
   toast(L.name); state='play'; }
 function startGame(){ if(hero){scene.remove(hero);} hero=buildHero(who); hero.position.set(0,1.2,2); scene.add(hero); ensureLaser();
   score=0; scoreUI(); levelIdx=0; forwardBoost=0;
-  $('orbit').style.display='block'; $('arms').style.display='flex';
+  $('pause3d').style.display=$('pauseLow').style.display='block'; $('orbit').style.display='block'; $('arms').style.display='flex';
   $('startScreen').classList.add('hidden'); $('winScreen').classList.add('hidden'); $('loseScreen').classList.add('hidden');
   target.x=0; target.y=1.2; loadLevel(); }
 function bossDown(){ score+=200; scoreUI(); if(boss){ puff(boss.position,'#ffe14d'); puff(boss.position,'#ff9a2e'); scene.remove(boss); boss=null; }
   if(levelIdx<LEVELS.length-1){ levelIdx++; state='between'; toast('🎉 過關！下一站：'+LEVELS[levelIdx].name);
     setTimeout(()=>{ if(state==='between') loadLevel(); }, 1600); }
   else winAll(); }
-function winAll(){ state='win'; $('winSub').textContent='你打倒了'+LEVELS[LEVELS.length-1].boss.name+'！'; $('winScore').textContent='分數 '+score; $('winScreen').classList.remove('hidden'); $('orbit').style.display='none'; $('arms').style.display='none'; }
-function lose(){ state='lose'; $('loseScore').textContent='分數 '+score; $('loseScreen').classList.remove('hidden'); $('orbit').style.display='none'; $('arms').style.display='none'; }
+function winAll(){ state='win'; $('winSub').textContent='你打倒了'+LEVELS[LEVELS.length-1].boss.name+'！'; $('winScore').textContent='分數 '+score; $('winScreen').classList.remove('hidden'); $('pause3d').style.display=$('pauseLow').style.display='none'; $('orbit').style.display='none'; $('arms').style.display='none'; }
+function lose(){ state='lose'; $('loseScore').textContent='分數 '+score; $('loseScreen').classList.remove('hidden'); $('pause3d').style.display=$('pauseLow').style.display='none'; $('orbit').style.display='none'; $('arms').style.display='none'; }
 
 const target={x:0,y:1.2}, keys={};
 addEventListener('keydown',e=>{keys[e.code]=1; if(e.code==='Digit1')setWeapon('spread'); if(e.code==='Digit2')setWeapon('laser'); if(e.code==='Digit3')setWeapon('homing'); if(e.code==='KeyB')bomb();});
@@ -355,6 +366,10 @@ addEventListener('pointerup',()=>{dragging=false; forwardBoost=0;});
 document.querySelectorAll('.pick .k').forEach(k=>k.onclick=()=>{ who=k.dataset.who; document.querySelectorAll('.pick .k').forEach(x=>x.classList.toggle('on',x===k)); });
 document.querySelectorAll('#arms .w[data-wp]').forEach(b=>b.onclick=()=>setWeapon(b.dataset.wp));
 $('bombBtn').onclick=bomb;
+function pauseGame(on){ if(on&&state==='play'){ state='pause'; dragging=false; forwardBoost=0; $('pauseScreen').classList.remove('hidden'); } else if(!on&&state==='pause'){ state='play'; $('pauseScreen').classList.add('hidden'); } }
+$('pause3d').onclick=()=>pauseGame(state==='play'); $('pauseLow').addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); pauseGame(true); }); $('goOn').onclick=()=>pauseGame(false); $('again3d').onclick=()=>{ $('pauseScreen').classList.add('hidden'); startGame(); };
+addEventListener('keydown',e=>{ if(e.code==='KeyP'||e.code==='Escape') pauseGame(state==='play'); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pauseGame(true); });
 $('startBtn').onclick=startGame; $('winBtn').onclick=startGame; $('loseBtn').onclick=loadLevel;
 $('orbit').onclick=function(){ orbit.enabled=!orbit.enabled; this.textContent=orbit.enabled?'🎮 回視角':'🔄 轉鏡頭';
   if(orbit.enabled) orbit.target.set(hero.position.x,hero.position.y,hero.position.z-4); };
@@ -365,6 +380,7 @@ addEventListener('resize',resize); resize(); $('load').remove();
 const clock=new THREE.Clock();
 function tick(){
   const dt=Math.min(0.05,clock.getDelta()), t=clock.elapsedTime;
+  if(state==='pause'){ if(orbit.enabled) orbit.update(); renderer.render(scene,camera); requestAnimationFrame(tick); return; }
   const spd=1+forwardBoost*2.2;
   floorTex.offset.y-=dt*0.6*spd; planet.rotation.y+=dt*0.03;
   const sp=stars.geometry.attributes.position.array;
@@ -386,8 +402,8 @@ function tick(){
 
     spawnTimer-=dt;
     if(phase<NWAVE){
-      const n=5+phase;
-      if(spawnedThisWave<n && spawnTimer<=0){ spawnSnack(); spawnedThisWave++; spawnTimer=0.7; }
+      const n=8+phase*3;
+      if(spawnedThisWave<n && spawnTimer<=0){ spawnSnack(); spawnedThisWave++; spawnTimer=0.5; }
       if(spawnedThisWave>=n && enemies.length===0){ phase++; spawnedThisWave=0; spawnTimer=0.6; setProg();
         if(phase<NWAVE) toast('第 '+(phase+1)+' 波'); else spawnBoss(); }
     } else if(boss){
@@ -406,7 +422,7 @@ function tick(){
 
   if(laserBeam){ const on=(state==='play'&&weapon==='laser'); laserBeam.visible=on;
     if(on){ laserBeam.position.set(hero.position.x,hero.position.y+0.1,hero.position.z-51.5); laserBeam.material.opacity=0.55+Math.random()*0.25;
-      for(let j=enemies.length-1;j>=0;j--){ const e=enemies[j]; if(Math.abs(e.position.x-hero.position.x)<1.0 && e.position.z<hero.position.z){ e.userData.hp-=8*dt; e.userData.hit=0.1;
+      for(let j=enemies.length-1;j>=0;j--){ const e=enemies[j]; if(e.position.z>SEE && Math.abs(e.position.x-hero.position.x)<1.0 && e.position.z<hero.position.z){ e.userData.hp-=8*dt; e.userData.hit=0.1;
         if(e.userData.hp<=0){ puff(e.position,'#5fe8ff'); scene.remove(e); enemies.splice(j,1); score+=10; scoreUI(); } } }
       if(boss && Math.abs(boss.position.x-hero.position.x)<1.6){ boss.userData.hp-=22*dt; boss.userData.hit=0.1; setBHP(); if(boss.userData.hp<=0) bossDown(); } } }
 
@@ -427,10 +443,10 @@ function tick(){
     if(u.homing){ const tg=nearestTarget(b.position); if(tg){ const dir=tg.position.clone().sub(b.position).normalize().multiplyScalar(42); u.vel.lerp(dir,Math.min(1,dt*4)); } }
     b.position.addScaledVector(u.vel,dt); let gone=false;
     for(let j=enemies.length-1;j>=0;j--){ const e=enemies[j];
-      if(b.position.distanceTo(e.position)<1.3){ gone=true; e.userData.hp-=u.dmg; e.userData.hit=0.1;
+      if(e.position.z>SEE&&b.position.distanceTo(e.position)<1.3){ gone=true; e.userData.hp-=u.dmg; e.userData.hit=0.1;
         if(e.userData.hp<=0){ puff(e.position,'#ffd23c'); scene.remove(e); enemies.splice(j,1); score+=10; scoreUI(); } break; } }
     if(!gone && boss && b.position.distanceTo(boss.position)<2.3){ gone=true; boss.userData.hp-=2*u.dmg; boss.userData.hit=0.08; setBHP(); puff(b.position,'#ffd23c'); if(boss.userData.hp<=0) bossDown(); }
-    if(gone||b.position.z<-95||b.position.z>16){ scene.remove(b); bullets.splice(i,1); } }
+    if(gone||b.position.z<SEE-8||b.position.z>16){ scene.remove(b); bullets.splice(i,1); } }
 
   for(let i=bad.length-1;i>=0;i--){ const b=bad[i]; b.position.z+=16*dt;
     if(state==='play'&&hero&&b.position.distanceTo(hero.position)<1.1){ hp-=8; setHP(); flash(); scene.remove(b); bad.splice(i,1); if(hp<=0) lose(); continue; }
