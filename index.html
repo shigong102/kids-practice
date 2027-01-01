@@ -92,6 +92,7 @@ h1,h2,p{margin:0;font-weight:400}
 .sheet>div{background:var(--paper);border-radius:32px;padding:20px;width:min(860px,100%)}
 .sheet h1{font-size:30px;line-height:1.6;text-align:center;margin-bottom:10px}
 .who{display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
+.who{flex-wrap:wrap}#aKids .krow{display:flex;gap:8px;align-items:center;margin:10px 0}#aKids .krow input{flex:1 1 0;min-width:0;width:auto;margin:0;font-size:18px}#aKids .krow select{flex:0 0 auto;width:auto;min-height:46px;font-size:17px;border-radius:14px;padding:0 8px}#aKids .krow button{flex:0 0 auto;width:auto;min-height:46px;margin:0;padding:0 14px;font-size:16px}
 .who button{background:#bfe8fb;border-radius:28px;padding:12px 26px 14px;font-size:28px;box-shadow:0 6px 0 #7fc3e4}
 .who button+button{background:#ffd3dc;box-shadow:0 6px 0 #eb9bac}
 .who img{display:block;width:150px;height:150px}
@@ -130,15 +131,16 @@ h1,h2,p{margin:0;font-weight:400}
 #aMsg{min-height:1.5em;color:#b3261e;margin-top:10px}#aMsg.good{color:#0b6b4f}
 </style>
 <div class="sheet" id="adult" hidden><div><h1>大人設定</h1>
- <form id="aOff"><p>輸入家庭密碼，這台就會共用星星、記錄，並換成本人的人偶。只要輸入一次。</p><label>家庭密碼<input id="aPw" type="password" autocomplete="current-password" maxlength="80" required></label><label>這台的暱稱（給大人看記錄用，可留空）<input id="aName" type="text" autocomplete="off" maxlength="20" placeholder="例如：哥哥的平板"></label><button class="jelly" id="aGo">連線</button></form>
+ <form id="aOff"><p>輸入家庭密碼，這台就會共用星星、記錄，並換成本人的人偶。只要輸入一次。</p><label>家庭密碼<input id="aPw" type="password" autocomplete="current-password" maxlength="80" required></label><label>這台的暱稱（給大人看記錄用，可留空）<input id="aName" type="text" autocomplete="off" maxlength="20" placeholder="例如：客廳的平板"></label><button class="jelly" id="aGo">連線</button></form>
  <div id="aOn" hidden><p id="aWhen"></p><button class="soft" id="aSync">立即同步</button>
   <details id="aTimeWrap"><summary>⏰ 時數設定（練習賺、玩樂花）</summary><p class="thint">每個遊戲選「練習·賺／玩樂·花／不算」。練習填「一局全對可得幾分鐘」，照答對比例給、無條件捨去。玩樂每玩 1 分鐘扣 1 分，沒時間就玩不了（上限 120 分）。</p><div id="aTimeBox"></div><label>家庭密碼（改設定要確認）<input id="aTpw" type="password" autocomplete="current-password" maxlength="80"></label><button class="jelly" id="aTsave">儲存時數設定</button><p class="thint" id="aTmsg"></p></details>
   <details><summary>更換家庭密碼</summary><form id="aChange"><label>舊密碼<input id="aOld" type="password" autocomplete="current-password" maxlength="80" required></label><label>新密碼（至少 8 個字，不能全是數字）<input id="aNew" type="password" autocomplete="new-password" minlength="8" maxlength="80" required></label><button class="jelly" id="aSave">換密碼</button></form></details>
   <button class="soft" id="aBye">中斷這台裝置</button></div>
+ <details id="aKidsWrap"><summary>👧👦 小孩名單（改名字、加小朋友）</summary><p class="thint">名字最多 8 個字。每個小朋友的星星、時間、練習記錄和飛行隊進度都分開。輸入過家庭密碼的裝置會一起更新。</p><div id="aKids"></div><button class="soft" id="aKidAdd" type="button">＋ 加一個小朋友</button><button class="jelly" id="aKidSave" type="button">儲存名單</button></details>
  <p id="aMsg" role="status"></p>
  <a class="soft" id="aCards" href="cards.html" style="display:grid;place-items:center">開原本的卡片版</a>
  <button class="soft" id="adultX">關閉</button></div></div>
-<div class="sheet" id="pick" hidden><div><h1 data-z="今天誰要玩？"></h1><div class="who"><button id="kBro"><img alt=""><span data-z="哥哥"></span></button><button id="kSis"><img alt=""><span data-z="妹妹"></span></button></div></div></div>
+<div class="sheet" id="pick" hidden><div><h1 data-z="今天誰要玩？"></h1><div class="who" id="whoBox"></div></div></div>
 <div class="sheet" id="map" hidden><div><h1 data-z="想去哪裡玩？"></h1><div class="list" id="list"></div><div class="hats" id="hats"></div><button class="jelly" id="mapX" data-z="回樂園"></button><button id="adultB">大人設定</button></div></div>
 
 <style>
@@ -175,7 +177,18 @@ const zy=t=>{const a=ZY[t];return a?[...t].map((c,i)=>a[i]?`<span class="z">${c}
 document.querySelectorAll('[data-z]').forEach(e=>e.innerHTML=zy(e.dataset.z));
 /* 每個小孩各存各的：星星、帽子、今天玩過哪些、撿過哪些星星 */
 const KEY='kids_park_v1',day=()=>new Date().toLocaleDateString('sv-SE'),blank=()=>({stars:0,hat:0,day:'',done:[],got:[],tbal:0,tern:0,tsp:0,ternO:0,tspO:0});
-let save={who:'',mute:false,bro:blank(),sis:blank()};try{const o=JSON.parse(localStorage.getItem(KEY));if(o)save={...save,...o,bro:{...blank(),...o.bro},sis:{...blank(),...o.sis}}}catch(e){}
+let save={who:'',mute:false,bro:blank(),sis:blank()};
+/* ===== 小孩名單：n 名字、g 男生 b／女生 g、x 收起來、at 修改時間。名字只存在裝置和家庭後台，不寫在網頁裡 ===== */
+const PKEY='kids_prof_v1',KIDS6=['bro','sis','k3','k4','k5','k6'],KDEF={bro:'哥哥',sis:'妹妹'},KCOL={bro:'#5a9bff',sis:'#ff8f6b',k3:'#57b86a',k4:'#f2a33a',k5:'#9b6cff',k6:'#2fb5b5'};
+const cleanN=s=>String(s||'').replace(/[<>&"'`\\]/g,'').trim().slice(0,8);
+let prof={};const loadProf=o=>{const r={};for(const k of KIDS6){const q=(o||{})[k];if(q&&(q.n||q.g||q.x||q.at))r[k]={n:cleanN(q.n),g:q.g==='b'?'b':'g',x:q.x?1:0,at:+q.at||0}}return r};
+try{prof=loadProf(JSON.parse(localStorage.getItem(PKEY)))}catch(e){}
+const putProf=()=>{try{localStorage.setItem(PKEY,JSON.stringify(prof))}catch(e){}},baseG=k=>k==='bro'?'b':'g',kidG=k=>prof[k]?prof[k].g:baseG(k),kidN=k=>(prof[k]&&prof[k].n)||KDEF[k]||'小朋友',kidsOn=()=>KIDS6.filter(k=>prof[k]?!prof[k].x&&(KDEF[k]||prof[k].n):!!KDEF[k]),ownFig=k=>!!KDEF[k]&&kidG(k)===baseG(k);
+for(const k of KIDS6)save[k]=blank();
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){save={...save,...o};for(const k of KIDS6)save[k]={...blank(),...o[k]}}}catch(e){}
+if(save.who&&!kidsOn().includes(save.who))save.who='';
+try{if(save.who)localStorage.setItem('kids_quiz_current',save.who);else localStorage.removeItem('kids_quiz_current')}catch(e){}
+let picks=()=>{};
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 const kid=()=>save[save.who||'bro'],today=()=>{const k=kid();if(k.day!==day()){k.day=day();k.done=[];k.got=[]}return k};
 let AC;const beep=(...n)=>{if(save.mute)return;try{AC=AC||new(self.AudioContext||webkitAudioContext)();AC.resume();n.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.09;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.22)})}catch(e){}};
@@ -209,7 +222,9 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.t!=='kidsEarn')return;con
 $('play').onclick=e=>{const k=today(),g=GAMES[cur];if(tmode(g.id)==='spend'&&(k.tbal||0)<1){e.preventDefault();pop('時間用完了！先去練習賺時間 ⏰');beep(330,262);return}if(!k.done.includes(g.id)){k.done.push(g.id);add(3)}k.got=[];keep();reset();if(INSIDE){e.preventDefault();$('gName').innerHTML=zy(g.n);const f=document.createElement('iframe');f.title=g.n;f.allow='fullscreen; autoplay';f.onload=()=>f.focus();f.src=$('play').href;$('gBody').replaceChildren(f);$('game').hidden=false;if(tmode(g.id)==='spend')spendStart(g.id)}};
 $('snd').onclick=()=>{save.mute=!save.mute;keep();hud();beep(700)};
 $('me').onclick=()=>$('pick').hidden=false;
-for(const[b,w]of[['kBro','bro'],['kSis','sis']])$(b).onclick=()=>{save.who=w;try{localStorage.setItem(QKID,w)}catch(e){}today();keep();hud();hero();reset();$('pick').hidden=true;beep(523,784)};
+function drawPick(){$('whoBox').innerHTML=kidsOn().map(k=>`<button data-w="${k}" style="${kidG(k)==='b'?'background:#bfe8fb;box-shadow:0 6px 0 #7fc3e4':'background:#ffd3dc;box-shadow:0 6px 0 #eb9bac'}"><img alt=""><span>${zy(kidN(k))}</span></button>`).join('');picks()}
+drawPick();
+$('whoBox').onclick=e=>{const b=e.target.closest('button');if(!b)return;const w=b.dataset.w;save.who=w;try{localStorage.setItem(QKID,w)}catch(e){}today();keep();hud();hero();reset();$('pick').hidden=true;beep(523,784)};
 $('mapB').onclick=()=>{const k=today();$('list').innerHTML=GAMES.map((g,i)=>`<button data-i="${i}" class="${k.done.includes(g.id)?'ok':''}">${k.done.includes(g.id)?'<em>玩過了</em>':''}${faces[i]?`<img alt="" src="${faces[i]}">`:''}${zy(g.n)}</button>`).join('');
  $('hats').innerHTML=HATS.map(([h,at],i)=>`<button data-h="${i}" aria-pressed="${k.hat===i}" ${k.stars<at?'disabled':''}>${zy(h)}${k.stars<at?' '+at+' 顆星':''}</button>`).join('');$('map').hidden=false};
 $('list').onclick=e=>{const b=e.target.closest('button');if(b){$('map').hidden=true;goTo(+b.dataset.i)}};
@@ -218,7 +233,7 @@ $('mapX').onclick=()=>$('map').hidden=true;
 addEventListener('pagehide',keep);
 /* ===== 雲端同步：輸入過家庭密碼的裝置，共用星星、帽子、記錄和本人人偶 =====
    每台只上傳自己的累計數，總數＝自己＋其他台，所以離線玩、兩台同時玩都不會互相蓋掉。 */
-const SYNC='https://script.google.com/macros/s/AKfycbw4q0DHEXMYl_hPJpqgeU8hj1PStp0vuttGcZuneRDrMiG_bxeXygOMiK7i8OXTkWiU/exec',ONLINE=/^https:/.test(SYNC),FKEY='kids_park_fig',QSTAT='kids_quiz_stats_v1',QKID='kids_quiz_current',WHO=['bro','sis'];
+const SYNC='https://script.google.com/macros/s/AKfycbw4q0DHEXMYl_hPJpqgeU8hj1PStp0vuttGcZuneRDrMiG_bxeXygOMiK7i8OXTkWiU/exec',ONLINE=/^https:/.test(SYNC),FKEY='kids_park_fig',QSTAT='kids_quiz_stats_v1',QKID='kids_quiz_current',WHO=KIDS6;
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>('0'+x.toString(16)).slice(-2)).join('');
 if(!save.dev)save.dev=newId();save.math=save.math||{};
 for(const w of WHO){const k=save[w];if(k.mine==null){k.mine=k.stars;k.other=0}k.hatAt=k.hatAt||0;k.gift=k.gift||'';k.tern=tbNum(k.tern);k.tsp=tbNum(k.tsp);k.ternO=tbNum(k.ternO);k.tspO=tbNum(k.tspO);tbCalc(k);save.math[w]={ep:0,mine:{},base:{},...save.math[w]}}
@@ -242,10 +257,25 @@ const soon=(ms=4000)=>{if(!ONLINE||!save.token)return;clearTimeout(soonT);soonT=
 function forget(){delete save.token;keep();try{localStorage.removeItem(FKEY)}catch(e){}for(const w in FIG)delete FIG[w];figsReady()}
 async function sync(){if(!ONLINE||!save.token)return'off';if(!$('game').hidden){soon(15000);return'busy'}if(busy){again=true;return'busy'}busy=true;let res='net';
  try{absorb();const kids={};for(const w of WHO){const k=save[w],M=save.math[w];kids[w]={s:k.mine,hat:k.hat,hatAt:k.hatAt,day:k.day,done:k.done,gift:k.gift,ep:M.ep,m:M.mine,tern:k.tern,tsp:k.tsp}}
-  const r=await post({a:'sync',kids});if(r.ok){if(r.tcfg)applyCfg(r.tcfg);if($('game').hidden){const h=kid().hat;applyCloud(r.kids);hud();synced(h!==kid().hat)}lastOK=Date.now();res='ok';if(!FIG.bro)photos()}else if(r.e==='auth'){forget();res='auth'}else res=r.e}catch(e){}
+  const r=await post({a:'sync',kids,who:save.who||'',prof});if(r.ok){if(r.tcfg)applyCfg(r.tcfg);if(r.prof)takeProf(r.prof);if($('game').hidden){const h=kid().hat;applyCloud(r.kids);hud();synced(h!==kid().hat)}lastOK=Date.now();res='ok';if(!FIG.bro)photos()}else if(r.e==='auth'){forget();res='auth'}else res=r.e}catch(e){}
  busy=false;if(again){again=false;soon(500)}adultUI();return res}
 async function photos(){try{const r=await post({a:'photos'});if(r.ok&&r.fig&&save.token){Object.assign(FIG,r.fig);try{localStorage.setItem(FKEY,JSON.stringify(r.fig))}catch(e){}figsReady()}}catch(e){}}
 if(save.token&&!FIG.bro)try{const f=JSON.parse(localStorage.getItem(FKEY));if(f)Object.assign(FIG,f)}catch(e){}
+/* 後台的名單比較新就換過來；正在編輯名單時先不動畫面 */
+function takeProf(p){const q=loadProf(p);let ch=0;for(const k in q)if(!prof[k]||q[k].at>prof[k].at){prof[k]=q[k];ch=1}if(ch)profDone()}
+function profDone(){putProf();if(save.who&&!kidsOn().includes(save.who)){save.who='';try{localStorage.removeItem(QKID)}catch(e){}keep();$('pick').hidden=false}drawPick();if(!$('aKidsWrap').open)drawKids()}
+let edit=null;
+function drawKids(){edit={};for(const k of KIDS6)if(kidsOn().includes(k)||prof[k])edit[k]={n:kidN(k),g:kidG(k),x:kidsOn().includes(k)?0:1};showKids()}
+function readKids(){for(const r of $('aKids').querySelectorAll('.krow[data-k]')){const o=edit[r.dataset.k],i=r.querySelector('input'),s=r.querySelector('select');if(i)o.n=cleanN(i.value);if(s)o.g=s.value}}
+function showKids(){const on=Object.keys(edit).filter(k=>!edit[k].x),off=Object.keys(edit).filter(k=>edit[k].x);
+ $('aKids').innerHTML=on.map(k=>`<div class="krow" data-k="${k}"><input type="text" maxlength="8" aria-label="名字" placeholder="名字" value="${edit[k].n}"><select aria-label="男生或女生"><option value="b"${edit[k].g==='b'?' selected':''}>男生</option><option value="g"${edit[k].g==='g'?' selected':''}>女生</option></select><button class="soft" type="button" data-off="${k}">收起</button></div>`).join('')+off.map(k=>`<div class="krow"><span style="flex:1">${edit[k].n}（收起來了，記錄還在）</span><button class="soft" type="button" data-back="${k}">找回</button></div>`).join('');
+ $('aKidAdd').hidden=KIDS6.every(k=>edit[k])}
+$('aKids').onclick=e=>{const b=e.target.closest('button');if(!b)return;readKids();if(b.dataset.back)edit[b.dataset.back].x=0;else if(b.dataset.off){if(Object.values(edit).filter(o=>!o.x).length<2){tell('至少要留一個小朋友。');return}const k=b.dataset.off;if(!KDEF[k]&&!prof[k])delete edit[k];else edit[k].x=1}showKids()};
+$('aKidAdd').onclick=()=>{readKids();const k=KIDS6.find(k=>!edit[k]);if(k){edit[k]={n:'',g:'g',x:0};showKids();const a=$('aKids').querySelector(`.krow[data-k="${k}"] input`);if(a)a.focus()}};
+$('aKidSave').onclick=()=>{readKids();const on=Object.values(edit).filter(o=>!o.x),names=on.map(o=>o.n);if(names.some(n=>!n)){tell('每個小朋友都要有名字。');return}if(new Set(names).size<names.length){tell('有兩個一樣的名字，改一個才分得出來。');return}
+ const at=save.token?Date.now():1;for(const k in edit){const o=edit[k];if(!prof[k]&&KDEF[k]===o.n&&o.g===baseG(k)&&!o.x)continue;const p=prof[k];if(p&&p.n===o.n&&p.g===o.g&&!p.x===!o.x)continue;prof[k]={n:o.n,g:o.g,x:o.x?1:0,at:Math.max(at,p?p.at+1:0)}}
+ profDone();drawKids();soon(300);tell(save.token?'名單存好了，其他裝置稍後會一起更新。':'名單存在這台裝置了。輸入家庭密碼後，其他裝置才會一起更新。',1)};
+$('aKidsWrap').ontoggle=()=>{if($('aKidsWrap').open)drawKids()};
 /* 大人設定 */
 const SAY={bad:'密碼不對，再試一次。',locked:'輸錯太多次，請等 15 分鐘再試。',unset:'還沒有設定家庭密碼。請先到試算表的「小天才」選單設定。',weak:'新密碼太簡單：至少 8 個字，而且不能全是數字。',net:'連不上網路，等一下再試。記錄還在這台裝置上。',auth:'密碼換過了，請重新輸入。',error:'後台出了點問題，等一下再試。',full:'後台出了點問題，等一下再試。'};
 const tell=(t,ok)=>{$('aMsg').textContent=t;$('aMsg').className=ok?'good':''};
@@ -394,7 +424,7 @@ const pet=a=>{const[c,m]=PET[a],k=new Kit(),B='#2b2f45',two=f=>{f(-1);f(1)};
 const pets=GAMES.map(g=>{const p=pet(g.a);p.position.set(g.p[0]+3.9,Y,g.p[1]+4.3);scene.add(p);solid.push([p.position.x,p.position.z,.9]);return p});
 
 /* ---- 主角：哥哥／妹妹 ---- */
-const child=(who,hat)=>{const bro=who==='bro',A=bro?['#3a7bd5','#23356b','#5b3a29']:['#ff7d9c','#8a63d2','#6b3f2a'],sk='#ffdcb8',g=new T.Group(),b=new T.Group();g.add(b);g.b=b;
+const child=(who,hat)=>{const bro=kidG(who)==='b',A=bro?['#3a7bd5','#23356b','#5b3a29']:['#ff7d9c','#8a63d2','#6b3f2a'];if(!ownFig(who))A[0]=KCOL[who];const sk='#ffdcb8',g=new T.Group(),b=new T.Group();g.add(b);g.b=b;
  const part=(x,y,f)=>{const k=new Kit();f(k);const m=k.done(false);m.position.set(x,y,0);b.add(m);return m};
  part(0,0,k=>{k.p('taper',A[0],0,1.15,0,1.15,1.2,.95).p('ball',A[0],0,1.65,0,.86,.5,.75).p('ball',sk,0,2.55,0,1.5,1.42,1.4);for(const s of[-1,1])k.p('ball','#23283d',s*.28,2.52,.66,.18,.25,.1).p('ball','#fff',s*.28+.04,2.58,.71,.07).p('ball','#ff9d9d',s*.5,2.3,.55,.22,.14,.1).p('ball',sk,s*.75,2.5,0,.28,.34,.2);k.p('ball','#c8473c',0,2.22,.66,.26,.12,.08);
   k.p('ball',A[2],0,2.78,-.14,1.6,1.25,1.48).p('ball',A[2],0,3.02,.34,1.22,.55,.7);if(!bro)for(const s of[-1,1])k.p('ball',A[2],s*.98,2.75,-.1,.62,.8,.6).p('ball','#ffd14f',s*.8,2.85,-.05,.26);else{k.p('box','#ffd14f',0,1.2,.47,.5,.5,.06);k.p('ball',A[2],0,3.25,.05,1.3,.9,1.25)}if(!bro)k.p('cone',A[0],0,.85,0,1.7,1.1,1.5);
@@ -424,16 +454,16 @@ const figure=(who,hat)=>{const F=FIG[who],g=new T.Group(),b=new T.Group(),k=3.75
   else q.p('cap','#f7f5f2',x,y+.06,.1,.33,.44,.13,{rx:PI/2}).p('ball','#c3c4c8',x,y+.16,.2,.33,.25,.46).p('ball','#a9abb1',x,y+.2,-.03,.32,.32,.4).p('box','#fff',x,y+.28,.17,.15,.03,.18,{rx:.5}).p('box','#fff',x,y+.31,.1,.17,.03,.05,{rx:.5});
   if(sis)for(let j=0;j<5;j++){const a=j*PI*.4;q.p('ball','#fff',x+sin(a)*.07,y+.31,.2+cos(a)*.07,.09,.06,.09)}}));
  hatOn(head,hat,hat===3?0:-.1,hat===3?.66:.72);g.up=sis?1.9:2.1;return g};
-const actor=(who,hat)=>FIG[who]&&FIG[who].mat?figure(who,hat):child(who,hat);
+const photoOn=w=>!!(FIG[w]&&FIG[w].mat&&ownFig(w)),actor=(who,hat)=>photoOn(who)?figure(who,hat):child(who,hat);
 const me={x:0,z:21,y:0,vy:0,v:0,a:PI,ph:0,to:null,body:null};
 {const mk=new T.Mesh(new T.ConeGeometry(.42,.7,4).rotateX(PI),new T.MeshBasicMaterial({color:C('#f0503c'),depthTest:false,transparent:true}));mk.renderOrder=9;scene.add(mk);me.mark=mk;const s=new T.Mesh(new T.CircleGeometry(.85,24).rotateX(-PI/2),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.25,depthWrite:false}));scene.add(s);me.sh=s;const r=new T.Mesh(new T.RingGeometry(.55,.85,28).rotateX(-PI/2),new T.MeshBasicMaterial({color:C('#fff'),transparent:true,depthWrite:false}));r.visible=false;scene.add(r);me.ring=r}
-hero=()=>{if(me.body)scene.remove(me.body);const w=save.who||'bro';me.body=actor(w,kid().hat);scene.add(me.body);$('meImg').src=snap(actor(w,kid().hat),...(FIG[w]&&FIG[w].mat?[3,4.6]:[2.7]))};
+hero=()=>{if(me.body)scene.remove(me.body);const w=save.who||'bro';me.body=actor(w,kid().hat);scene.add(me.body);$('meImg').src=snap(actor(w,kid().hat),...(photoOn(w)?[3,4.6]:[2.7]))};
 /* 大頭照 */
 const shotS=new T.Scene(),shotC=new T.PerspectiveCamera(26,1,.1,50);shotS.add(new T.HemisphereLight(0xffffff,0xa9b8d0,.85));{const d=new T.DirectionalLight(0xfff0d8,.65);d.position.set(2,4,5);shotS.add(d)}
 const size=()=>{W=innerWidth;H=innerHeight;R.setPixelRatio(min(devicePixelRatio||1,2));R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()};
 const snap=(o,y,d=7.4)=>{shotC.position.set(1,y+.3,d);shotC.lookAt(0,y,0);shotS.add(o);R.setPixelRatio(1);R.setSize(200,200,false);R.setClearColor(0,0);R.render(shotS,shotC);const u=R.domElement.toDataURL();shotS.remove(o);size();return u};
 let W,H;const cam=new T.PerspectiveCamera(46,1,.5,800);size();
-GAMES.forEach((g,i)=>faces[i]=snap(pet(g.a),2.3,8.6));const picks=()=>{$('kBro').querySelector('img').src=snap(actor('bro',0),1.95,10);$('kSis').querySelector('img').src=snap(actor('sis',0),1.95,10);hero()};picks();
+GAMES.forEach((g,i)=>faces[i]=snap(pet(g.a),2.3,8.6));picks=()=>{for(const b of $('whoBox').children)b.querySelector('img').src=snap(actor(b.dataset.w,0),1.95,10);hero()};picks();
 figsReady=()=>{if(!FIG.bro){picks();return}Object.values(FIG).forEach(F=>{if(F.mat)return;const m=new Image();m.onload=()=>{const t=new T.Texture(m);t.encoding=T.sRGBEncoding;t.anisotropy=8;t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.needsUpdate=true;F.mat=new T.MeshLambertMaterial({map:t,emissiveMap:t,emissive:C('#666666')});picks()};m.src=F.u})};synced=h=>{reset();if(h)hero()};if(FIG.bro)figsReady();
 
 /* ---- 星星：撿完要去玩一個遊戲才會再長出來 ---- */

@@ -115,8 +115,8 @@
         #kid-modal.show { display: flex; }
         .kid-card { background: #fff; border-radius: 20px; padding: 24px; width: 86%; max-width: 340px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
         .kid-card h2 { margin: 0 0 16px; color: #333; }
-        .kid-pick { display: flex; gap: 14px; }
-        .kid-pick button { flex: 1; padding: 22px 8px; border: 2px solid var(--primary); background: #fff; border-radius: 16px; font-size: 22px; font-weight: bold; color: var(--primary); cursor: pointer; }
+        .kid-pick { display: flex; flex-wrap: wrap; gap: 14px; }
+        .kid-pick button { flex: 1 1 40%; padding: 22px 8px; border: 2px solid var(--primary); background: #fff; border-radius: 16px; font-size: 22px; font-weight: bold; color: var(--primary); cursor: pointer; }
         .kid-pick button .emo { display: block; font-size: 40px; margin-bottom: 6px; }
     </style>
 
@@ -743,7 +743,9 @@
     //   比大小 comp:>、陷阱題 reverse:trap、比一比 compare:age、分與合 split:part …
     // 每個技能點用 Leitner 錯題盒：box 1(最常出現)~5(最少)；答錯→box=1，答對→box+1。
     // 出題時約 40% 機率鎖定「box≤2 的弱點」再生一題（用現有產生器重抽到對應 skill），其餘 60% 隨機。
-    const KIDS = { bro: '哥哥', sis: '妹妹' };      // 以後要改稱呼或加人，改這裡即可
+    const KPROF = (() => { try { return JSON.parse(localStorage.getItem('kids_prof_v1')) || {}; } catch (e) { return {}; } })();   // 名字和人數在小天才首頁「大人設定 → 小孩名單」改
+    const KIDS = (() => { const d = { bro: '哥哥', sis: '妹妹' }, o = {}; ['bro', 'sis', 'k3', 'k4', 'k5', 'k6'].forEach(k => { const p = KPROF[k] || {}, n = String(p.n || d[k] || '').replace(/[<>&"'`]/g, '').slice(0, 8); if (n && !p.x) o[k] = n; }); return o; })();
+    const kidBoy = k => KPROF[k] ? KPROF[k].g === 'b' : k === 'bro';
     const STATS_KEY = 'kids_quiz_stats_v1';
     const KID_KEY = 'kids_quiz_current';
     const WEAK_BOX = 2;        // box ≤ 這個值算「弱點」
@@ -751,7 +753,7 @@
 
     function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch (e) { return {}; } }
     function saveStats(all) { try { localStorage.setItem(STATS_KEY, JSON.stringify(all)); } catch (e) {} }
-    function curKid() { return localStorage.getItem(KID_KEY) || ''; }
+    function curKid() { const k = localStorage.getItem(KID_KEY) || ''; return KIDS[k] ? k : ''; }
     function statsFor() { const all = loadStats(); return all[curKid()] || {}; }
 
     function recordResult(skill, right) {
@@ -797,7 +799,7 @@
     function openKidModal() {
         const pick = document.getElementById('kid-pick');
         pick.innerHTML = Object.keys(KIDS).map(k =>
-            `<button onclick="chooseKid('${k}')"><span class="emo">${k === 'bro' ? '👦' : '👧'}</span>${KIDS[k]}</button>`).join('');
+            `<button onclick="chooseKid('${k}')"><span class="emo">${kidBoy(k) ? '👦' : '👧'}</span>${KIDS[k]}</button>`).join('');
         document.getElementById('kid-modal').classList.add('show');
     }
     function chooseKid(k) {

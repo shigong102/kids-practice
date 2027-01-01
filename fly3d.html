@@ -363,7 +363,11 @@ function toWorld(cx,cy){ const ny=(0.5-cy/innerHeight); target.x=THREE.MathUtils
 renderer.domElement.addEventListener('pointerdown',e=>{ if(orbit.enabled)return; dragging=true; toWorld(e.clientX,e.clientY); });
 renderer.domElement.addEventListener('pointermove',e=>{ if(dragging&&!orbit.enabled) toWorld(e.clientX,e.clientY); });
 addEventListener('pointerup',()=>{dragging=false; forwardBoost=0;});
-document.querySelectorAll('.pick .k').forEach(k=>k.onclick=()=>{ who=k.dataset.who; document.querySelectorAll('.pick .k').forEach(x=>x.classList.toggle('on',x===k)); });
+let KIDNOW='', KPROF={}; try{ KPROF=JSON.parse(localStorage.getItem('kids_prof_v1'))||{}; }catch(e){}
+const kName=k=>String((KPROF[k]&&KPROF[k].n)||({bro:'哥哥',sis:'妹妹'})[k]||'小朋友').slice(0,8), kLook=k=>(KPROF[k]?KPROF[k].g==='b':k==='bro')?'bro':'sis';
+try{ const k=localStorage.getItem('kids_quiz_current'); if(['bro','sis','k3','k4','k5','k6'].includes(k)){ KIDNOW=k; who=kLook(k); if(k!=='sis') document.querySelector('.pick .k[data-who=bro]').dataset.who=k; } }catch(e){}
+document.querySelectorAll('.pick .k').forEach(k=>k.textContent=kName(k.dataset.who));
+document.querySelectorAll('.pick .k').forEach(k=>{ if(KIDNOW){ k.style.display=k.dataset.who===KIDNOW?'':'none'; k.classList.toggle('on',k.dataset.who===KIDNOW); } k.onclick=()=>{ if(KIDNOW) return; who=kLook(k.dataset.who); document.querySelectorAll('.pick .k').forEach(x=>x.classList.toggle('on',x===k)); }; });
 document.querySelectorAll('#arms .w[data-wp]').forEach(b=>b.onclick=()=>setWeapon(b.dataset.wp));
 $('bombBtn').onclick=bomb;
 function pauseGame(on){ if(on&&state==='play'){ state='pause'; dragging=false; forwardBoost=0; $('pauseScreen').classList.remove('hidden'); } else if(!on&&state==='pause'){ state='play'; $('pauseScreen').classList.add('hidden'); } }
